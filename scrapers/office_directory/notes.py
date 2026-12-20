@@ -23,11 +23,12 @@ TAGS = {
                 'self_pay', 'claims', 'network', 'payment_policy'},
     'access': {'membership', 'sliding_fee', 'discount', 'financing', 'community', 'eligibility'},
     'team': {'solo', 'dentist_owned', 'independent', 'family_owned', 'private', 'group',
-             'multi_dentist', 'multispecialty', 'team'},
-    'affiliation': {'affiliation'},
+             'multi_dentist', 'owner_associate', 'single_site', 'multi_site', 'multispecialty', 'team'},
+    'affiliation': {'affiliation', 'fqhc', 'fqhc_look_alike', 'community_clinic',
+                    'dso', 'local_brand', 'national_brand', 'multi_site'},
     'history': {'opened', 'moved', 'renamed', 'transition', 'history'},
     'facility': {'permit'},
-    'work': {'careers', 'training', 'recruitment'},
+    'work': {'careers', 'training', 'recruitment', 'dentist_role', 'operatories', 'workload'},
     'language': {'spanish', 'polish', 'arabic', 'russian', 'chinese', 'korean', 'multilingual', 'language'},
     'hours': {'saturday', 'sunday', 'evening', 'weekend', 'hours'},
     'care': {'walk_ins', 'emergency', 'new_patients', 'special_needs', 'care'},
@@ -45,7 +46,15 @@ BASE = {'id', 'kind', 'bind', 'date', 'supersedes'}
 DISPUTES = ({'hmo', 'no_hmo'}, {'no_medicaid', 'medicaid'}, {'no_medicaid', 'kids_medicaid'},
             {'adult_medicaid', 'no_medicaid'}, {'adult_medicaid', 'no_adult_medicaid'},
             {'medicaid', 'no_adult_medicaid'},
-            {'multi_dentist', 'solo'}, {'insurance_free', 'network'}, {'network', 'out_of_network'})
+            {'multi_dentist', 'solo'}, {'single_site', 'multi_site'}, {'national_brand', 'local_brand'},
+            {'insurance_free', 'network'}, {'network', 'out_of_network'})
+REQUIRES = {
+    'owner_associate': {'multi_dentist'}, 'dentist_role': {'recruitment'},
+    'local_brand': {'dso'}, 'dso': {'affiliation'},
+    'fqhc_look_alike': {'fqhc'}, 'fqhc': {'community_clinic'},
+}
+OFFICE_ONLY = {'owner_associate', 'dentist_role', 'operatories', 'workload', 'fqhc'}
+SITE_ID = re.compile(r'\bBPS-(?:H80|LAL)-[0-9]{6}\b')
 
 
 def binding(office):
@@ -74,6 +83,10 @@ def check_public(fact, today):
         raise ValueError('Use compatible labels for the selected topic')
     if not isinstance(fact['scope'], str) or fact['scope'] not in SCOPES:
         raise ValueError('Choose office or practice scope')
+    if any(not REQUIRES.get(t, set()).issubset(tags) for t in tags):
+        raise ValueError('Missing supporting label for this claim')
+    if set(tags) & OFFICE_ONLY and (fact['scope'] != 'office' or fact.get('method')):
+        raise ValueError('Use an individually reviewed office for site-specific claims')
     if kind == 'contact' and (fact['scope'] != 'office' or fact.get('method')):
         raise ValueError('Contact cautions require an individual review of one office')
     if not public_url(fact['link']) or not valid_date(fact['date'], today):
@@ -86,6 +99,10 @@ def check_public(fact, today):
             r'https?://|www\.|[\w+-]@[\w.-]+\.|<[^>]+>|\b(?:medicaid mill|payer mix|patient mix|'
             r'high.volume office|verified solo|likely solo|insurance mill)\b', text, re.I)):
         raise ValueError('Summarize the cited observation in plain language, without personal details or speculation')
+    if 'fqhc' in tags:
+        sites = SITE_ID.findall(text)
+        if len(sites) != 1 or sites[0].startswith('BPS-LAL-') != ('fqhc_look_alike' in tags):
+            raise ValueError('Identify the reviewed HRSA service site and distinguish look-alikes')
 
 
 def public(row):

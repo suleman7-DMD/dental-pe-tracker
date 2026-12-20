@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import datetime as dt
+import json
 from pathlib import Path
 
 from . import benefits, children, county, exchange, fieldwork, geo, licenses, notes, overture, postal, rosters, sites, sources, store
@@ -121,6 +122,28 @@ def map_addresses(out: Path):
     geo.geocode(out, primary + alternatives)
 
 
+def profile_changes(before, after):
+    """Include expiring or rebound observations even when contacts stayed identical."""
+    def parts(row):
+        profile = row.get('profile', {})
+        items = {key: value for key, value in profile.items() if key != 'notes'}
+        items.update({'note.' + v['kind']: v for v in profile.get('notes', ())})
+        return items
+
+    for key in sorted(before.keys() | after.keys()):
+        left, right = before.get(key, {}), after.get(key, {})
+        a, b = parts(left), parts(right)
+        for field in sorted(a.keys() | b.keys()):
+            if a.get(field) == b.get(field):
+                continue
+            yield dict(id=key, name=(right or left)['name'], zip=(right or left)['zip'], field=field,
+                       change='added' if field not in a else 'lost' if field not in b else 'changed',
+                       contact='entered' if not left else 'left' if not right else
+                               'rebound' if notes.binding(left) != notes.binding(right) else 'same',
+                       old=json.dumps(a[field], ensure_ascii=False, sort_keys=True) if field in a else '',
+                       new=json.dumps(b[field], ensure_ascii=False, sort_keys=True) if field in b else '')
+
+
 def compare(out, bundle, before):
     """Diff actual editions by stable ID. An exit is a change in listing status, never a closure claim."""
     if before is None:
@@ -153,6 +176,11 @@ def compare(out, bundle, before):
     counts = Counter(e['change'].split()[0] for e in events)
     print(f"Compared with {before['asOf']}: {counts['entered']} entered, {counts['left']} left, "
           f"{counts['changed']} changed. See changes.csv.")
+    deltas = list(profile_changes(a, b))
+    report(out / 'profile-changes.csv', deltas, ['id', 'name', 'zip', 'field', 'change', 'contact', 'old', 'new'])
+    counts = Counter(r['change'] for r in deltas)
+    print(f"Profile fields: {counts['added']} added, {counts['lost']} lost, "
+          f"{counts['changed']} changed. See profile-changes.csv.")
 
 
 def inventory(out, bundle, as_of):

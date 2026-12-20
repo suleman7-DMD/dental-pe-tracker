@@ -1,0 +1,52 @@
+from copy import deepcopy
+import unittest
+
+from scrapers.office_directory.readback import projection
+from scrapers.office_directory.workflow import profile_changes
+
+
+class ReadbackTest(unittest.TestCase):
+    def setUp(self):
+        row = dict(id='a', name='Office', zip='60601', phone='3125551234', address='1 Lake St',
+                   city='Chicago', grade='direct', rule='manual', sources={'review': '2026-12-19'},
+                   geo=dict(lat=41.8, lon=-87.6, source='point'),
+                   profile=dict(notes=[dict(kind='payment', text='Office policy')], listings=[dict(ref='plan')]))
+        self.bundle = dict(asOf='2026-12-20', plans={'plan': {}}, offices=[row, dict(row, id='b', zip='60561')],
+                           zips=[dict(zip='60601'), dict(zip='60561', nearby=True)])
+        displayed = dict(location_id='a', practice_name='Office', zip='60601', phone='3125551234',
+                         address='1 Lake St', city='Chicago', grade='direct', latitude=41.8, longitude=-87.6,
+                         coord_source='point', proof=dict(rule='manual', grade='direct', sources=deepcopy(row['sources'])),
+                         profile=dict(notes=deepcopy(row['profile']['notes']), paymentConflict=True))
+        self.response = dict(visible=[displayed], zips=[dict(zip='60601')], plans={'plan': {}},
+                             edition=dict(asOf='2026-12-20', revision='abc'))
+
+    def test_explained_plan_suppression_and_scope(self):
+        result = projection(self.bundle, 'abc', self.response, False)
+        self.assertEqual((result['notes'], result['suppressedListings']), (1, 1))
+        with self.assertRaises(ValueError):
+            projection(self.bundle, 'abc', self.response, True)
+        with self.assertRaises(ValueError):
+            projection(self.bundle, 'other', self.response, False)
+
+    def test_missing_or_changed_proof_phones_and_pins(self):
+        for changes in [dict(phone='3125554321'), dict(latitude=42.01), dict(proof={}),
+                        dict(profile={}), dict(profile=dict(notes=[], paymentConflict=True)),
+                        dict(profile=dict(notes=self.response['visible'][0]['profile']['notes'])),
+                        dict(profile=dict(notes=self.response['visible'][0]['profile']['notes'],
+                                          listings=[dict(ref='unknown')]))]:
+            payload = deepcopy(self.response)
+            payload['visible'][0].update(changes)
+            with self.assertRaises(ValueError):
+                projection(self.bundle, 'abc', payload, False)
+
+    def test_topic_delta_separates_identity_changes_and_dropped_notes(self):
+        row = self.bundle['offices'][0]
+        other = deepcopy(row)
+        other['profile']['notes'] = [dict(kind='care', text='Accepts new patients')]
+        result = list(profile_changes({'a': row}, {'a': other}))
+        self.assertEqual([(r['field'], r['change'], r['contact']) for r in result],
+                         [('note.care', 'added', 'same'), ('note.payment', 'lost', 'same')])
+        other.update(phone='3125554321', profile={})
+        result = list(profile_changes({'a': row}, {'a': other}))
+        self.assertEqual({(r['field'], r['contact']) for r in result},
+                         {('note.payment', 'rebound'), ('listings', 'rebound')})
