@@ -66,7 +66,9 @@ def preserve_review(previous, new):
         return
     if (site(previous), phone(previous['phone'])) != (site(new), phone(new['phone'])):
         return
-    for key in ('independent_neighbors', 'prior_removal_reviewed', 'shared_booking'):
+    for key in ('independent_neighbors', 'prior_removal_reviewed', 'shared_booking', 'retain_legacy'):
+        if key == 'retain_legacy' and previous.get('name') != new.get('name'):
+            continue
         if key == 'shared_booking' and previous.get('website') != new.get('website'):
             continue
         if key in previous and key not in new:
@@ -94,8 +96,13 @@ def validate_decision(r, as_of):
     if not (isinstance(urls, list) and 1 <= len(urls) <= 10 and all(public_url(url) for url in urls)):
         raise ValueError('Add public HTTPS evidence links')
     if r['action'] == 'include':
-        if r.keys() - BASE - set(FIELDS) - OPTIONS - {'independent_neighbors', 'suite_booking', 'suite_npi'}:
+        if r.keys() - BASE - set(FIELDS) - OPTIONS - {'independent_neighbors', 'suite_booking', 'suite_npi', 'retain_legacy'}:
             raise ValueError('Unexpected office fields')
+        if 'retain_legacy' in r and not (
+                re.fullmatch(r'iema-[0-9]{7}', r['id']) and isinstance(r['retain_legacy'], str)
+                and re.fullmatch(r'[a-f0-9]{16}', r['retain_legacy'])
+                and not r.get('shared_booking') and not r.get('independent_neighbors')):
+            raise ValueError('Only a single matched facility can retain an old office link')
         check_neighbors(r)
         if not all(require_text(r.get(field), 200) for field in FIELDS[:-1]):
             raise ValueError('Missing public identity, address, city, ZIP or number')
@@ -173,6 +180,7 @@ def proposals(batch, before, known, today, basis=None):
             if r['action'] == 'include':
                 if k in index:
                     preserve_review(index[k], r)
+                    validate_decision(r, today)
                 r['phone'] = phone(r['phone'])
             seen.add(k)
             result.append(r)

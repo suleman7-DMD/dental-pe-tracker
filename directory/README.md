@@ -147,7 +147,33 @@ Run `./directory/run briefing --run "$RUN"` to make a portable, offline [job rev
 
 Use `dentist_owned_group` with `affiliation` and `multi_site` when both the office relationship and the group's own ownership statement are documented. Preserve disagreements about the support model in the observation. Local equity and clinical roles need their own evidence. Keep `dentist_owned` in the team topic for local ownership.
 
-Read the body of every job posting. A closed role or rolling waiting list can supply a careers link. Distinguish the date checked from the date posted. A specific role can cover multiple offices. Link each, then count the ad once using its primary source ID. Prefer direct listings. The tracker accepts one exact public Indeed identifier at `https://www.indeed.com/viewjob?jk=<16 lowercase hexadecimal characters>` for evidence and history. The public projection filtered these links on Dec 20. Use the employer’s query-free job board for the live citation and keep the direct link in the research file. Strip tracking parameters and never publish an application session.
+Read the body of every job posting. A closed role or rolling waiting list can supply a careers link. Distinguish the date checked from the date posted. A specific role can cover multiple offices. Link each, then count the ad once using its primary source ID. Prefer direct listings. The tracker accepts one exact public Indeed identifier at `https://www.indeed.com/viewjob?jk=<16 lowercase hexadecimal characters>` for evidence and history. No additional parameters, fragments, redirects or application sessions qualify. Offline previews validate the format. Before activating or rolling back an edition containing such citations, the publisher requires a successful HEAD response from the live API with `X-Directory-Job-Key: v1`. If unavailable, check the deployment first. Use a verified employer page as an alternative if it directly supports the claim. Compare every public note after activation.
+
+### Record practice and career evidence
+
+- Keep specific product names separate from payment mechanics. Use `delta_ppo` with `ppo`, `delta_premier` only with explicit Premier evidence, `medicare_advantage` with `medicare` and `dmo` for explicitly named DMOs. These tags require individual review. Record the precise statement about acceptance or contract status and any age or branch limit. A logo, form, insurer listing or courtesy claim does not establish a network contract. A practice can bill fee for service while participating in networks.
+- Add `mentorship` with `training` only for an explicit dentist mentoring offer. Add `partnership_path` to a dentist role or careers page that describes a route to equity. Use practice scope for a group program and confirm branch availability separately. Keep continuing education, a shared roster and experience requirements distinct from mentoring.
+- Use `new_grad` and `daily_minimum` only on an individually reviewed office `dentist_role` with `recruitment`. A graduate invitation may omit the class year and a daily floor may omit the amount. Preserve those gaps. Use the history topic with `recruiting_history` and optionally `grad_campaign` for an earlier invitation to a graduating class. Keep expired ad IDs distinct from newer roles at the same location.
+- Work observations currently age out after 60 days, payment after 120, affiliation after 180 and history after 730. A work observation can outlast the vacancy. Check the specific ad before contact and use the separate, more frequently refreshed job feed for current listings.
+
+### Preserve an old office link after a manual review
+
+An include decision on an Illinois facility ID can specify `retain_legacy` with a former 16-character lowercase hex office ID. Use this only after checking the identity behind both records. Cite the exact Illinois facility page. The resolver requires a unique historical unresolved contact matching the building and phone with a compatible unit, plus one matching Illinois facility with the exact current unit and number. It rejects competing assignments and historical IDs with their own decisions. Shared booking and independent neighbor exceptions cannot be combined with this field. A new practice name requires explicit reconsideration. Verify the old URL and both public scopes after the build.
+
+### Investigate organizational relationships privately
+
+Use the local edition, registrations and cached public pages. The command reads the reviewed support archive and writes only `research-graph.json` in the private run. Keep graph output and candidate inputs out of version control.
+
+~~~sh
+PYTHONPATH=. data/office_directory/.venv/bin/python -m scrapers.office_directory.relationships \
+  --run "$RUN" --support directory/quality/2026-12-20-followup/support.jsonl
+~~~
+
+For additional reviewed leads, pass `--observations` with a private JSON Lines file. Each row needs `id`, `bind` from `notes.binding`, `checked`, `link`, `relation` and `target`. Use only direct public professional evidence from the last 90 days. For `recruiter`, cite the practice page that actually links to the target Paylocity jobs list. For `name_on_roster`, record a name as printed. A repeated name can reflect a group roster or two different people. Verify any proposed connection separately.
+
+A documented support edge requires an active, matching affiliation note with the same date, office binding, named supporter and archived URL. A `network_name` or `historical_affiliation` needs that evidence plus the reviewed affiliation link and name in the note. A historical link also requires an integer `year` stated in the note. The graph covers a subset of documented supporters. NPI joins require a unique full contact match and remain registry references. No owner or present employment follows from a registration.
+
+Two reviewed peers naming the same supporter can generate a private lead for an exact recruiting tenant or uncommon wording. Conflicting reviewed supporters suppress that signal. A match on both is prioritized because either trait alone can be copied, and both may share an origin. Obtain independent corroboration before writing any observation. Use `contactChecks` to inspect conflicting structured numbers against visible appointment information. Neither the graph nor the contact prompts are read by the publisher.
 
 ### Review individual website links
 

@@ -28,6 +28,27 @@ def count_contacts(rows):
     )
 
 
+def evidence_coverage(rows):
+    """One count per contact. A missing tag is an evidence gap, never a negative."""
+    profiles = [r.get('profile', {}).get('notes', []) for r in rows]
+    every = [{tag for n in facts for tag in n['tags']} for facts in profiles]
+    local = [{tag for n in facts if n['scope'] == 'office' for tag in n['tags']} for facts in profiles]
+    scopes = {}
+    for key in ('dso', 'local_brand', 'independent', 'multi_dentist', 'owner_associate', 'dentist_owned',
+                'fee_for_service', 'network', 'claims', 'out_of_network', 'delta_ppo', 'delta_premier',
+                'medicare_advantage', 'dmo', 'fqhc', 'mentorship', 'partnership_path', 'dentist_role',
+                'new_grad', 'daily_minimum', 'recruiting_history', 'hours', 'saturday', 'equipment'):
+        direct = sum(key in tags for tags in local)
+        any_scope = sum(key in tags for tags in every)
+        scopes[key] = dict(office=direct, practiceOnly=any_scope - direct, withoutTag=len(rows) - any_scope)
+    return dict(offices=len(rows), notes=sum(map(len, profiles)), withoutNotes=every.count(set()),
+                onlyEquipment=every.count({'equipment'}),
+                withContactCaution=sum(any(n['kind'] == 'contact' for n in facts) for facts in profiles),
+                byScope=scopes,
+                feeNetworkAndSupport=sum({'fee_for_service', 'network', 'dso'} <= tags for tags in every),
+                officeNewGraduateAndMentorship=sum({'new_grad', 'mentorship'} <= tags for tags in local))
+
+
 def report(bundle):
     release.validate(bundle)
     rows = bundle['offices']
@@ -60,6 +81,8 @@ def report(bundle):
                 no.add(sites.domain(r['website']))
     return dict(revision=store.encode(bundle)[0], asOf=bundle['asOf'],
                 includingNearby=count_contacts(rows), watched=count_contacts(market),
+                evidenceCoverage=dict(watched=evidence_coverage(market),
+                                      optional=evidence_coverage([r for r in rows if r['zip'] in NEARBY])),
                 passedReleaseAndWithheldLinkChecks=True, conflictingLabelSetsIncludingNearby=review,
                 watchedTagOverlap=counts, watchedDomainsWithBothMedicaidPolicies=len(yes & no))
 

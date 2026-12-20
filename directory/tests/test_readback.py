@@ -1,5 +1,8 @@
 from copy import deepcopy
 import unittest
+from unittest.mock import patch
+
+import requests
 
 from scrapers.office_directory.readback import check_note_links, projection
 from scrapers.office_directory.workflow import profile_changes
@@ -48,7 +51,10 @@ class ReadbackTest(unittest.TestCase):
             projection(self.bundle, 'abc', payload, True)
         self.assertNotIn('Office policy', str(error.exception))
 
-    def test_preflight_catches_job_key_note_before_publication(self):
+    @patch('scrapers.office_directory.readback.requests.head')
+    def test_preflight_catches_job_key_note_before_publication(self, head):
+        head.return_value.status_code = 200
+        head.return_value.headers = {}
         office = self.bundle['offices'][1]
         key = '0123456789abcdef'
         note = dict(kind='work', link='https://www.indeed.com/viewjob?jk=' + key)
@@ -56,6 +62,22 @@ class ReadbackTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Indeed job-key notes for b') as error:
             check_note_links(self.bundle)
         self.assertNotIn(key, str(error.exception))
+        head.return_value.headers['X-Directory-Job-Key'] = 'v1'
+        check_note_links(self.bundle)
+        head.return_value.status_code = 302
+        with self.assertRaises(ValueError):
+            check_note_links(self.bundle)
+        head.side_effect = requests.Timeout
+        with self.assertRaises(ValueError):
+            check_note_links(self.bundle)
+        check_note_links(self.bundle, preview=True)
+        original = note['link']
+        for bad in (original + '&session=secret', original + '#', original + '#apply',
+                    original.replace('jk=', 'job='), original.replace('viewjob?', 'viewjob2?'),
+                    original[:-1], original[:-1] + 'F'):
+            note['link'] = bad
+            with self.assertRaises(ValueError):
+                check_note_links(self.bundle, preview=True)
         for link in ('https://www.indeed.com/cmp/Example/jobs',
                      'https://careers.smilebrands.com/jobs/39740'):
             note['link'] = link

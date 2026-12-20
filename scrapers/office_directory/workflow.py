@@ -213,7 +213,7 @@ def prepare(out, as_of, publish=False, offline=False, previous_state=None):
         previous, current_id = previous_state or store.read_active()
     bundle = build(out, as_of)
     from .readback import check_note_links
-    check_note_links(bundle)
+    check_note_links(bundle, preview=True)  # store.publish checks the live projection before activation
     inventory(out, bundle, as_of)
     if not offline:
         compare(out, bundle, previous)

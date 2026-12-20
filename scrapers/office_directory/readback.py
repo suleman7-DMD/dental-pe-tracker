@@ -9,7 +9,7 @@ import json
 import requests
 
 from .release import validate
-from .sites import RIVER_FOREST_LICENSES
+from .sites import RIVER_FOREST_LICENSES, public_url
 from .sources import UA, dump, load, now
 from .store import encode
 
@@ -20,7 +20,16 @@ PIN = {'latitude': 'lat', 'longitude': 'lon', 'coord_source': 'source'}
 PROOF = ('rule', 'grade', 'sources', 'links', 'facility', 'npi')
 
 
-def check_note_links(bundle):
+def supports_job_keys():
+    """Fail closed on an old deployment, missing header, redirect or outage."""
+    try:
+        response = requests.head(API, headers={'User-Agent': UA}, timeout=8, allow_redirects=False)
+        return response.status_code == 200 and response.headers.get('X-Directory-Job-Key') == 'v1'
+    except requests.RequestException:
+        return False
+
+
+def check_note_links(bundle, *, preview=False):
     """Catch known projection losses before activation. Keep original ad IDs in the evidence archive."""
     # Municipal register URLs can be evidence in the journal, but the live
     # application rejects this report query in the proof for an office.
@@ -31,14 +40,16 @@ def check_note_links(bundle):
         links.extend((profile.get('resources') or {}).get('links', {}).values())
         if RIVER_FOREST_LICENSES in links:
             raise ValueError('Archive the River Forest report link separately for ' + office['id'])
-    # The live API drops the *whole note* for an Indeed job-key citation.
-    # Old review history and stored revisions still need to be readable.
-    dropped = sorted({o['id'] for o in bundle['offices']
-                      for note in (o.get('profile') or {}).get('notes', [])
-                      if note.get('link', '').startswith('https://www.indeed.com/viewjob?jk=')})
-    if dropped:
-        raise ValueError('Website would omit Indeed job-key notes for ' + ', '.join(dropped)
-                         + '. Cite the employer or a supported job board page and archive the ad URL.')
+    # Older clients dropped the whole note. Allow validated IDs in offline
+    # previews, but require proof of live support on every activation or rollback.
+    job_links = [(o['id'], n['link']) for o in bundle['offices']
+                 for n in (o.get('profile') or {}).get('notes', [])
+                 if n.get('link', '').startswith('https://www.indeed.com/viewjob')]
+    if job_links and (any(not public_url(url) for _, url in job_links)
+                      or (not preview and not supports_job_keys())):
+        raise ValueError('Website cannot confirm Indeed job-key notes for '
+                         + ', '.join(sorted({key for key, _ in job_links}))
+                         + '. Cite the employer or archive the ad separately.')
 
 
 def projection(bundle, revision, response, nearby):

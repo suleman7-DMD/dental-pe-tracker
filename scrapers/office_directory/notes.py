@@ -19,16 +19,17 @@ TAGS = {
     'contact': {'confirm_address', 'confirm_entrance', 'confirm_suite', 'confirm_name', 'confirm_branch'},
     'payment': {'fee_for_service', 'out_of_network', 'insurance_free', 'ppo', 'hmo', 'no_hmo',
                 'medicaid', 'kids_medicaid', 'adult_medicaid', 'no_medicaid', 'no_adult_medicaid',
-                'medicare', 'nonparticipant',
+                'medicare', 'medicare_advantage', 'delta_ppo', 'delta_premier', 'dmo', 'nonparticipant',
                 'self_pay', 'claims', 'network', 'payment_policy'},
     'access': {'membership', 'sliding_fee', 'discount', 'financing', 'community', 'eligibility'},
     'team': {'solo', 'dentist_owned', 'independent', 'family_owned', 'private', 'group',
              'multi_dentist', 'owner_associate', 'single_site', 'multi_site', 'multispecialty', 'team'},
     'affiliation': {'affiliation', 'fqhc', 'fqhc_look_alike', 'community_clinic',
                     'dso', 'local_brand', 'national_brand', 'multi_site', 'dentist_owned_group'},
-    'history': {'opened', 'moved', 'renamed', 'transition', 'history'},
+    'history': {'opened', 'moved', 'renamed', 'transition', 'history', 'recruiting_history', 'grad_campaign'},
     'facility': {'permit'},
-    'work': {'careers', 'training', 'recruitment', 'dentist_role', 'operatories', 'workload'},
+    'work': {'careers', 'training', 'recruitment', 'dentist_role', 'operatories', 'workload',
+             'mentorship', 'new_grad', 'daily_minimum', 'partnership_path'},
     'language': {'spanish', 'polish', 'arabic', 'russian', 'chinese', 'korean', 'multilingual', 'language'},
     'hours': {'saturday', 'sunday', 'evening', 'weekend', 'hours'},
     'care': {'walk_ins', 'emergency', 'new_patients', 'special_needs', 'care'},
@@ -50,11 +51,17 @@ DISPUTES = ({'hmo', 'no_hmo'}, {'no_medicaid', 'medicaid'}, {'no_medicaid', 'kid
             {'insurance_free', 'network'}, {'network', 'out_of_network'})
 REQUIRES = {
     'owner_associate': {'multi_dentist'}, 'dentist_role': {'recruitment'},
+    'grad_campaign': {'recruiting_history'},
+    'mentorship': {'training'}, 'new_grad': {'dentist_role'}, 'daily_minimum': {'dentist_role'},
+    'delta_ppo': {'ppo'}, 'medicare_advantage': {'medicare'},
     'local_brand': {'dso'}, 'dso': {'affiliation'},
     'dentist_owned_group': {'affiliation', 'multi_site'},
     'fqhc_look_alike': {'fqhc'}, 'fqhc': {'community_clinic'},
 }
-OFFICE_ONLY = {'owner_associate', 'dentist_role', 'operatories', 'workload', 'fqhc', 'dentist_owned_group', 'equipment'}
+OFFICE_ONLY = {'owner_associate', 'dentist_role', 'operatories', 'workload', 'fqhc', 'dentist_owned_group',
+               'equipment', 'new_grad', 'daily_minimum', 'recruiting_history'}
+# These labels require a person to check the profession, offer or product, not a keyword hit.
+REVIEW_ONLY = {'mentorship', 'partnership_path', 'delta_ppo', 'delta_premier', 'dmo', 'medicare_advantage'}
 SITE_ID = re.compile(r'\bBPS-(?:H80|LAL)-[0-9]{6}\b')
 
 
@@ -88,6 +95,10 @@ def check_public(fact, today):
         raise ValueError('Missing supporting label for this claim')
     if set(tags) & OFFICE_ONLY and (fact['scope'] != 'office' or fact.get('method')):
         raise ValueError('Use an individually reviewed office for site-specific claims')
+    if set(tags) & REVIEW_ONLY and fact.get('method'):
+        raise ValueError('Review specific plan and career claims before use')
+    if 'partnership_path' in tags and not {'careers', 'dentist_role'}.intersection(tags):
+        raise ValueError('A dentist career path needs a careers page or dentist role')
     if kind == 'contact' and (fact['scope'] != 'office' or fact.get('method')):
         raise ValueError('Contact cautions require an individual review of one office')
     if not public_url(fact['link']) or not valid_date(fact['date'], today):

@@ -120,8 +120,11 @@ def publish(bundle, rollback=None, expected=None):
     """Explicitly gated by CLI. New tables only. Previous editions remain available for rollback."""
     from .release import validate
 
+    from .readback import check_note_links
+
     if rollback is None:
         validate(bundle, publish=True)
+        check_note_links(bundle)  # outside the advisory lock
         key, packed = encode(bundle)
     else:
         key = rollback
@@ -148,8 +151,8 @@ def publish(bundle, rollback=None, expected=None):
             raise ValueError('Unknown edition')
         stored = decode(key, row[0])
         validate(stored)
-        from .readback import check_note_links
-        check_note_links(stored)
+        if rollback is not None:
+            check_note_links(stored)
         if rollback is None and stored != bundle:
             raise ValueError('Failed transaction read-back')
         if previous_key != key:

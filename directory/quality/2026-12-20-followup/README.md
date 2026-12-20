@@ -230,3 +230,62 @@ Replay from the tracker root using the saved edition and matching code revision.
 ~~~sh
 PYTHONPATH=. data/office_directory/.venv/bin/python directory/quality/2026-12-20-followup/recheck.py data/office_directory/2026-12-20/edition.json
 ~~~
+
+### 24. Practice evidence and visual search
+
+The [live directory](https://dental-pe-nextjs.vercel.app/) moved from `47e5d0e6` to `116bf233845b68f1ad2623d7095679aa8741c1412884cb363524c97c88eb9de0` at 20:12 UTC. The [website readback](practice-evidence-readback.json) covers both scopes. The [offline report](practice-evidence-checks.json) adds per-tag counts by scope and a separate category for offices without each tag. Reproduce it with the command in pass 23. Counts of offices describe evidence attached to physical locations. A group can contribute the same policy to several locations.
+
+| Watched area | Previous | Published |
+| --- | ---: | ---: |
+| Offices in 240 of 269 ZIPs | 3,160 | 3,160 |
+| Websites | 2,493 | 2,497 |
+| Observations | 5,412 | 5,984 |
+| Offices with observations | 1,951 | 2,159 |
+| Offices with only an equipment observation | 8 | 161 |
+| Offices without observations | 1,209 | 1,001 |
+| Contact cautions | 98 | 105 |
+| DSO support evidence | 147 | 182 |
+| Locally branded among those supported | 88 | 123 |
+| Explicit independence | 21 | 21 |
+| Dentist ownership | 100 | 105 |
+| Multiple dentists, including shared practice evidence | 312 | 369 |
+| Multiple dentists specific to the office | 270 | 317 |
+| Owner and associate identified | 10 | 10 |
+| Fee-for-service billing | 57 | 58 |
+| Network participation evidence | 222 | 241 |
+| Out-of-network evidence | 52 | 54 |
+| Claims assistance | 242 | 278 |
+| FQHC or designated look-alike dental sites | 42 | 42 |
+| Office-specific dentist role tag | 35 | 36 |
+| Saturday availability, including limited schedules | 876 | 918 |
+| Equipment observations | 18 | 231 |
+
+**What changed in the dossiers.** 341 watched profiles changed. Of the 208 with a first observation, 154 received only a registration and 54 gained other information. Among the 62 optional contacts, observations grew from 91 at 32 offices to 110 at 41. Fifteen optional profiles changed. Across both scopes, 591 observations were added and 140 revised. The combined 731 changes agreed with the expected reviewed values. No observation, label, raw plan listing, clinician link, roster or resource was lost. No older check replaced a newer one.
+
+#### Investigating support behind local names
+
+- A distinctive network name appeared across 31 cached hosts, including a directory and two outside-market sites. At 28 mapped offices the [network directory](https://orahhcare.com/2143/briarwood-park-dental-care), [local page](https://briarwoodparkdentalcare.com/orahh-care) and [network disclosure](https://orahhcare.com/legal/privacy-policy) could be joined through the appointment line, street, unit where present, ZIP and linked practice site. [Heartland describes its support model](https://blog.heartland.com/heartland-dental-celebrates-transformative-growth-innovation-and-community-impact-in-2025). One office already had support evidence. The remaining 27 added 25 watched and two optional offices. See the dated [support records](support.jsonl).
+- Ten additional watched contacts have **practice-level** evidence from the [Great Lakes Dental Partners portfolio](https://www.shorecp.com/companies/great-lakes-dental-partners) and the practices' recruiting links. The [2017 practice report](https://www.groupdentistrynow.com/dso-group-blog/chicagoland-dental-support-organization-adds-4-locations/) and [2018 Advanced Family Dental announcement](https://www.beckersdental.com/dso-dpms/chicagoland-smile-group-doubles-size-with-14-practice-dental-group-partnership-3-things-to-know/) help reconcile earlier names. A [later group transaction](https://www.groupdentistrynow.com/dso-group-blog/triumphant-transition/) further limits what can be said about current structure. Confirm the local employer, management terms, ownership and clinical decision rights separately.
+- All 35 newly documented watched locations carry local brands. Another 2,978 watched locations lack a DSO tag. Only 21 have explicit independence evidence. A missing DSO tag gives no basis for assigning independence or identifying an owner.
+
+**Method check.** A retrospective test covered 50 contact-matched sites on 40 domains. The network marker appeared at 28 of 28 reviewed Heartland contacts and the specific recruiting route at 10 of 10 reviewed Great Lakes contacts. Neither marker appeared at 12 comparison offices with documented support from five other organizations. These selected examples share domains and overlap with discovery. They cannot estimate sensitivity, specificity or market prevalence. The same recruiting route appeared at 19 offices, of which ten had separate support evidence. Uncommon insurance copy occurred at 17, overlapping the route at 16. Those are correlated clues. Checking privacy pages did not establish the remaining relationships. The [offline graph](../../README.md#investigate-organizational-relationships-privately) keeps unconfirmed relationships and structured phone conflicts private. Shared design, copied language and roster names are insufficient for publication.
+
+#### What to investigate before applying
+
+- **Billing and benefits.** Of 58 fee-for-service contacts, 27 also have network evidence, 10 have out-of-network evidence and 30 describe claims assistance. Within the 27 with network evidence, 25 have documented Heartland support. [Briarwood Park](https://briarwoodparkdentalcare.com/insurance) illustrates the overlap. Repeated policies across branches can dominate a count. There is no payer mix estimate. New [product-specific reviews](office-policies.jsonl) identify Delta Dental PPO at 12 offices and three additional contacts through shared policies, Medicare Advantage at 30 plus three, and DMO at three. Delta Premier remains unassigned. Check contracting, plan version and age eligibility independently.
+- **Insurer discrepancies.** Five additional conflicting insurer listings were suppressed across four contacts after review of [Dazzling's out-of-network policy](https://www.dazzlingdentistry.com/for-patients/payment-insurance/) and [Glenbrook and Greenbrook's HMO exclusion](https://www.glenbrookfamilydental.com/new-patients/). The site now suppresses 153 listings at 111 watched contacts, up from 148 at 107. Offices with visible listings decreased from 2,213 to 2,211. The original directory evidence remains available for later comparison.
+- **Mentoring and development.** Ten offices have specific dentist mentoring evidence. A further 29 have a group program to investigate. Five office ads describe a potential partnership path and ten more contacts have a practice-level program. Five ads mention a daily minimum. [Sun Star Dental](https://www.dentistjobconnect.com/job/11266/associate-dentist-river-forest-il-chicago-path-to-ownership-buy-in-mentorship-digital-workflow-supportive-private-practice/) and [Dental Town Little Village](https://www.indeed.com/viewjob?jk=c160d0ecabfa1932) both advertise mentoring and invite new graduates. The former mentions a possible buy-in. The latter mentions endodontics and surgical extractions. Check availability, the 2027 start window, overlapping clinical days, case support and written pay terms. Two expired graduate ads are retained as [history](jobs.jsonl) apart from any newer ad.
+- **Shared clinicians.** [Corinium](https://coriniumdental.com/our-staff.php) and [Precision Dental Partners](https://www.pdpsmile.com/our-staff.php) list the same dentist and teaching biography. Their posted Saturdays differ between the [second Saturday in Schaumburg](https://coriniumdental.com/office-hours.php) and [first and third in Palatine](https://www.pdpsmile.com/office-hours.php). A shared biography leaves simultaneous coverage, teaching at the office and ownership unresolved. See [additional branch evidence](additional-evidence.jsonl).
+- **Clinical environment.** Of 225 rechecked Illinois contacts, 223 passed final matching for new [equipment records](../../equipment.jsonl), including 213 watched offices. Two changed contacts were excluded. Of the 223, 137 had panoramic labels, 69 operatory labels, 67 hygiene labels and 12 CBCT labels. Categories overlap. Registrations provide questions to ask about clinical access. They cannot establish chairs, usage, visits, collections or training.
+
+#### Identity, search and release checks
+
+The [contact journal](../../reviews.jsonl) adds links at [Bright Dental Smiles](https://www.brightdentalsmiles.com/contact/), [Pilsen Dental Center](https://pilsendentist.com/), [Chicago Dental](https://www.chicagodentalpatel.com/) and [Caps & Crowns](https://naperville-dental.com/contact/). Chicago Dental distinguishes a retired consultant from the treating team. Pilsen retains its entrance caution. Midwest Dental Associates in Aurora gained a corrected practice name with the suite still open. Multiple sources support Suite 106 for the Addison contact. Confirm active appointments there. Sugar Grove's name and current appointment arrangements remain unclear. Seven cautions were added and two revised. None were discarded. The current watched evidence grades are 2,461 direct, 501 reviewed and 198 records-supported.
+
+Alternative names, Spanish-language material, registrations and shared-suite checks produced no additional qualifying office in this pass. All office IDs, 2,055 historical redirects, telephone numbers and map points survived. Nine identical site pairs and 23 phone numbers shared by 55 contacts merit separate consideration. No normalized building and phone pair or Illinois registration was duplicated. No incompatible label pairs were found by the specified checks. A metadata discrepancy alone was never used to change an appointment number.
+
+[Quick searches](https://dental-pe-nextjs.vercel.app/?sheet=quick) combines criteria with the current search. With the watched area and no other filters, the seven shortcuts return two new graduate mentoring leads, 39 mentoring leads including group programs, 15 possible partnership paths, two independent teams, 123 locally branded supported offices, 27 fee-for-service and network matches and eight dentist roles with workload evidence. In the [map key](https://dental-pe-nextjs.vercel.app/?sheet=colors), preview a trait, choose **Require** to add a documented condition, or use **Matches only** to hide other pins. Keep the criteria with **Saved**. See the [app guide](https://github.com/suleman7-DMD/dental-pe-nextjs/blob/cb78b9201185c9fa6ee468ee9a0604bc570af16c/docs/opportunity-finder.md#map-colors-and-quick-searches).
+
+197 tracker and 295 frontend tests passed. Verified the production build and deployment, both Supabase reads, the public API in both scopes, 6,094 visible observations, all 32 public ad bindings, saved criteria, mobile and desktop map behavior, Explore and legacy links. The older Caps & Crowns link resolves to the correct ID and the former Lockport office stays unlisted. The separate employment feed has 30 watched and two optional ads in this check. None carried employer confirmation.
+
+[Held-out overlap](practice-evidence-benchmark.json) remains 915 of 1,182 by address and phone and 1,083 by building. The [earlier internal audit](audit/README.md) supported all five checked fields at 392 of 400 contacts. The [separate reference exercise](coverage/README.md) matched all 220 qualifying contacts in 24 selected ZIPs and missed 92 other listed contacts in constructing its reference. These studies concern earlier editions and imperfect sources. They provide no independently verified estimate of current accuracy or market completeness.

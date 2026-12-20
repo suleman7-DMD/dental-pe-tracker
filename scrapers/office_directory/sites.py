@@ -98,8 +98,8 @@ def public_url(url):
             return url == permit_url(url[len(PERMIT_PREFIX):].split('&')[0])
         if host == 'riverforest.onlama.com' and p.path == '/Dashboard.aspx':
             return url == RIVER_FOREST_LICENSES
-        if host == 'www.indeed.com' and p.path == '/viewjob':
-            return bool(re.fullmatch('jk=[a-f0-9]{16}', p.query)) and not p.fragment
+        if host == 'www.indeed.com' and p.path.startswith('/viewjob'):
+            return bool(re.fullmatch(r'https://www\.indeed\.com/viewjob\?jk=[a-f0-9]{16}', url))
         if p.query and p.query != 'lang=en-US' and not (host == 'public.iema.state.il.us'
                                                         and re.fullmatch('facilityId=[0-9]{7}', p.query)):
             return False

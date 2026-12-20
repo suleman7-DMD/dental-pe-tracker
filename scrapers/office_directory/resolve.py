@@ -564,6 +564,20 @@ class Resolver:
         self.audit.append([key, 'included', rule])
         return row
 
+    def retained_contact(self, review, index):
+        """Keep a reviewed facility crosswalk without claiming a prior name is current."""
+        old = review['retain_legacy']
+        a, n = site(review), phone(review['phone'])
+        prior = self.e.tied('unresolved', a, n)
+        registrations = self.e.tied('iema', a, n)
+        fid = review['id'].removeprefix('iema-')
+        if (old in self.assigned or old in index or len(prior) != 1 or prior[0]['location_id'] != old
+                or site(prior[0]).building != a.building or site(prior[0]).conflict
+                or len(registrations) != 1 or registrations[0]['id'] != fid or site(registrations[0]) != a
+                or FACILITIES + 'Facility?facilityId=' + fid not in review['links']):
+            raise ValueError('Recheck the old office link for ' + review['id'])
+        return prior[0]
+
     def apply_reviews(self, path):
         """Local append-only, sourced adjudications. Re-evaluate after one year."""
         history = list(lines(path))
@@ -604,9 +618,10 @@ class Resolver:
                 if not any(site(index[k]) == a for k in active):
                     self.manual[key].pop('suite_booking', None)
                     self.manual[key].pop('suite_npi', None)
+            prior = self.retained_contact(review, index) if 'retain_legacy' in review else legacy.get(key)
             self.publish(key=key, a=a, n=n, name=review['name'], city=review['city'], rule='manual',
                          x=self.e.proof(a, n), reviewed=True, date=review['date'], url=review.get('website'),
-                         note=review['note'], prior=legacy.get(key), evidence_urls=review['links'])
+                         note=review['note'], prior=prior, evidence_urls=review['links'])
 
     def prior(self):
         for r in sorted(self.e.inputs['pilot'], key=lambda r: r['candidate_id']):

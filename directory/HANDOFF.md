@@ -6,7 +6,19 @@
 
 You have broad creative control. Revisit the geography, thresholds, sources, matching rules, queue ordering, tools and even architecture when the evidence warrants it. They are starting hypotheses. Try alternatives on copies, compare who enters and leaves, and inspect hard cases for false inclusions and exclusions. Keep enough history to revisit a decision. Favor actual usable contacts over any target count.
 
-## Latest data handoff · 20 December 2026, 18:49 UTC
+## Latest data handoff · 20 December 2026, 20:12 UTC
+
+The active Supabase revision at publication was `116bf233845b68f1ad2623d7095679aa8741c1412884cb363524c97c88eb9de0`. The [website readback](quality/2026-12-20-followup/practice-evidence-readback.json) matched all 3,160 watched offices plus 62 optional offices. [Pass 24](quality/2026-12-20-followup/README.md#24-practice-evidence-and-visual-search) documents sources, release checks and limitations. In the watched area, 5,984 observations cover 2,159 offices. Of 208 newly covered offices, 154 have only an Illinois equipment record. The remaining 1,001 offices have no current observation. Other evidence can still be available.
+
+The [coordinated frontend release](https://github.com/suleman7-DMD/dental-pe-nextjs/commit/cb78b9201185c9fa6ee468ee9a0604bc570af16c) added [Quick searches](https://dental-pe-nextjs.vercel.app/?sheet=quick), map highlights and a narrow public job citation format. Hiring Now uses the separate employment feed. All 32 published ads retained their bindings. Check dates and the original employer before acting on any opening.
+
+1. Recheck production and both scopes before building. Preserve contact IDs, old office links and the append-only journals. Check the active contact binding on each observation. See the [operator guide](README.md) for the private graph and job URL preflight.
+2. Prioritize practice policies, staffing and mentoring at thinly documented offices. The [scope counts](quality/2026-12-20-followup/practice-evidence-checks.json) separate 10 local mentorship statements from 29 group leads. Recheck ad availability independently. Ask about shared clinical days and 2027 eligibility before treating a lead as a fit.
+3. Recheck the 105 contact cautions, especially Sugar Grove, the Addison appointment line and the Aurora suite. Keep prior holds until adult general appointments at those contacts can be substantiated. Do not replace a visible appointment line from structured website metadata alone.
+4. Investigate shared recruiting links using separate practice or organization disclosures. The graph is a research aid and cannot publish. Of 182 watched offices with support evidence, 123 have local brands. An office without support evidence still needs its own ownership research.
+5. Keep the held-out plan separate. Repeat tests, compare against the immediate predecessor and validate the active revision, old links, profiles, job bindings and both website scopes on every release. The older handoffs describe their own editions.
+
+## Previous data handoff · 20 December 2026, 18:49 UTC
 
 The live edition was `47e5d0e68f9cc3fc2d80d85fde3ed252e5ea567cb13fd2ab264c1373bf857a23`. [Readback](quality/2026-12-20-followup/consolidation-readback.json) matched 3,160 watched locations plus 62 optional contacts. See passes 22–23 in the [follow-up log](quality/2026-12-20-followup/README.md) for the actual changes, checks and evidence. The 5,412 watched observations cover 1,951 contacts, leaving 1,209 without a note. Evidence gaps, contact cautions and the separate omission study are different measures.
 

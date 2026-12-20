@@ -394,3 +394,39 @@ class BundleTest(TestCase):
             self.assertEqual(safe_cell(raw), "'" + raw)
         self.assertEqual(safe_cell(None), '')
         self.assertEqual(safe_cell('(312) 555-0100'), '(312) 555-0100')
+
+
+class ReviewedFacilityLinkTest(TestCase):
+    def test_one_verified_contact_only(self):
+        f = dict(id='9123456', address='100 N Lake St, Ste 108', phone='3125551000', zip='60602')
+        prior = dict(f, location_id='0123456789abcdef', address='100 N Lake St')
+        candidate = dict(f, id='iema-' + f['id'], retain_legacy=prior['location_id'],
+                         links=[FACILITIES + 'Facility?facilityId=' + f['id']])
+        rows = dict(unresolved=[prior], iema=[f])
+        owner = SimpleNamespace(assigned={}, e=SimpleNamespace(tied=lambda k, *_: rows[k]))
+        self.assertEqual(Resolver.retained_contact(owner, candidate, {}), prior)
+        with self.assertRaises(ValueError):
+            Resolver.retained_contact(owner, candidate, {prior['location_id']: {'action': 'hold'}})
+        for source in ['iema', 'unresolved']:
+            with self.subTest(source=source):
+                rows[source].append(dict(rows[source][0]))
+                with self.assertRaises(ValueError):
+                    Resolver.retained_contact(owner, candidate, {})
+                rows[source].pop()
+        with self.assertRaises(ValueError):
+            Resolver.retained_contact(owner, dict(candidate, links=[]), {})
+        with self.assertRaises(ValueError):
+            Resolver.retained_contact(owner, dict(candidate, address='100 N Lake St, Ste 111'), {})
+        owner.assigned[prior['location_id']] = 'different-office'
+        with self.assertRaises(ValueError):
+            Resolver.retained_contact(owner, candidate, {})
+
+    def test_no_alias_transfer_after_move_or_renaming(self):
+        row = dict(office(1), action='include', retain_legacy='0123456789abcdef')
+        same = dict(office(1), action='include')
+        preserve_review(row, same)
+        self.assertEqual(same['retain_legacy'], row['retain_legacy'])
+        for changes in (dict(name='Other'), dict(phone='3125551234'), dict(address='22 Main St')):
+            proposed = dict(office(1), action='include', **changes)
+            preserve_review(row, proposed)
+            self.assertNotIn('retain_legacy', proposed)
