@@ -1,5 +1,6 @@
 """Operator reports keep evidence separate from inferences and respect market boundaries."""
 from copy import deepcopy
+from datetime import date
 from unittest import TestCase
 
 from scrapers.office_directory import handoff, notes
@@ -93,3 +94,42 @@ class HandoffTest(TestCase):
                 self.assertEqual(row['matches'], expected)
                 self.assertEqual(row['same_unit'], unit)
                 self.assertTrue(row['same_name'])
+
+    def test_registration_assessment_tracks_both_sides_without_suppressing_flags(self):
+        office = self.bundle['offices'][0]
+        office.update(id='iema-1234567', facility='9999999')
+        reg = dict(office, id='1234567', phone='3125559876', status='Open', active=1, fetched='2025-01-01')
+        history = handoff.registration_history(self.bundle, [reg])
+        before = deepcopy(history)
+        key = handoff.evidence_key(history[0])
+        review = dict(id=office['id'], checked='2025-01-02', assessment='other_branch', evidenceKey=key,
+                      note='Use the local contact.', links=['https://example.org/a', 'https://example.org/b'])
+        today = date(2025, 1, 2)
+        result, = handoff.annotate_history(history, [review], today)
+        self.assertEqual(result['review_state'], 'reviewed')
+        self.assertEqual(result['assessment_links'], ' '.join(review['links']))
+        self.assertEqual(result['matches'], 'address')
+        self.assertEqual(before, history)
+        for field, value in [('registered_phone', '3125559999'), ('registered_status', 'Closed'),
+                             ('registered_active', 2), ('registered_address', '200 Ada St'),
+                             ('phone', '3125559999'), ('website', 'https://www.example.org/location-b/'),
+                             ('name', 'Example Group'), ('address', '100 N Main St, Ste 3'),
+                             ('matched_facility', None), ('matched_ids', 'new-id')]:
+            with self.subTest(field=field):
+                changed, = handoff.annotate_history([dict(history[0], **{field: value})], [review], today)
+                self.assertEqual(changed['review_state'], 'changed')
+                self.assertEqual(changed['assessed_on'], review['checked'])
+        refreshed = dict(history[0], registered_date='2025-02-01')
+        self.assertEqual(key, handoff.evidence_key(refreshed))
+
+    def test_registration_assessments_respect_review_date_and_open_questions(self):
+        row = dict(id='iema-1234567', matches='missing')
+        base = dict(id=row['id'], evidenceKey=handoff.evidence_key(row), checked='2025-01-02',
+                    assessment='office_contact', note='First.', links=['https://example.org/a'])
+        records = [dict(base, assessment='suite_unresolved', checked='2025-01-03'), base]
+        for day, state in [(1, 'unreviewed'), (2, 'reviewed'), (3, 'unresolved')]:
+            result, = handoff.annotate_history([row], iter(records), date(2025, 1, day))
+            self.assertEqual(result['review_state'], state)
+            self.assertEqual(result['matches'], 'missing')
+        new, = handoff.annotate_history([dict(row, id='iema-1234568')], records, date(2025, 1, 4))
+        self.assertEqual(new['review_state'], 'unreviewed')

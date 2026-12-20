@@ -1,19 +1,22 @@
 """Create private, repeatable work lists. No network, journal updates or changes to an edition."""
 from collections import Counter, defaultdict
+from datetime import date
 import re
 
+from .decisions import fingerprint
 from .evidence import related
 from .identity import compact, compatible, phone, site, tel
 from .notes import binding
 from .release import report, validate
 from .sites import domain
-from .sources import FACILITIES, digest, dump, lines, load
+from .sources import FACILITIES, ROOT, digest, dump, lines, load
 from .store import encode
 
 LOCATION_FLAGS = {'possible_move', 'other_location', 'closed_listing', 'unit_conflict',
                   'map_conflict', 'missing_unit', 'branch_contact', 'shared_phone'}
 CONTACT = ['id', 'name', 'address', 'city', 'zip', 'phone', 'website', 'nearby', 'grade', 'map_source']
 BASIC = ('payment', 'team', 'affiliation', 'history')
+REVIEW_COLUMNS = ['review_state', 'assessment', 'assessed_on', 'assessment_note', 'assessment_links']
 
 
 def index(rows, offices, complete=False):
@@ -153,6 +156,39 @@ def registration_history(bundle, facilities):
                                          bool(r.get('same_name') or r.get('related_name')), r['zip'], r['id']))
 
 
+def evidence_key(item):
+    """Compare the office, original registration and current matches, ignoring retrieval dates."""
+    fields = ['id', 'name', 'address', 'city', 'zip', 'phone', 'website', 'registered_id',
+              'registered_name', 'registered_address', 'registered_zip', 'registered_phone',
+              'registered_status', 'registered_active', 'matched_facility', 'matched_ids', 'matches']
+    return fingerprint({key: item.get(key) for key in fields})
+
+
+def annotate_history(history, assessments, as_of):
+    """Carry the prior explanation next to each flag. No automatic decision or suppression."""
+    latest = {}
+    for review in assessments:
+        key = review['id']
+        day = date.fromisoformat(review['checked'])
+        if day > as_of:
+            continue
+        if key not in latest or review['checked'] >= latest[key]['checked']:
+            latest[key] = review
+    for item in history:
+        row = latest.get(item['id'])
+        if not row:
+            yield dict(item, review_state='unreviewed')
+            continue
+        if evidence_key(item) != row['evidenceKey']:
+            state = 'changed'
+        elif row['assessment'].endswith('_unresolved'):
+            state = 'unresolved'
+        else:
+            state = 'reviewed'
+        yield dict(item, review_state=state, assessment=row['assessment'], assessed_on=row['checked'],
+                   assessment_note=row['note'], assessment_links=' '.join(row['links']))
+
+
 def write(out):
     run = load(out / 'run.json')
     for name in ('edition.json', 'recheck.jsonl', 'profile-research.jsonl'):
@@ -170,6 +206,9 @@ def write(out):
             not facilities.is_file() or digest(facilities) != run['files'][facilities.name]):
         raise ValueError('State registration file changed. Rebuild before comparing contacts.')
     history = registration_history(bundle, lines(facilities) if facilities.name in run['files'] else ())
+    reports = sorted((ROOT / 'directory' / 'quality').glob('*/contact-history.jsonl'))
+    assessments = (r for path in reports for r in lines(path))
+    history = list(annotate_history(history, assessments, date.fromisoformat(bundle['asOf'])))
     dest = out / 'handoff' / edition
     dest.mkdir(exist_ok=True, parents=True)
     report(dest / 'locations.csv', locations, ['task', 'question', 'flags'] + CONTACT + [
@@ -182,11 +221,13 @@ def write(out):
     report(dest / 'registration-history.csv', history, CONTACT + [
         'matches', 'address_match', 'same_unit', 'same_name', 'related_name', 'matched_facility', 'registered_id',
         'registered_name', 'registered_address', 'registered_zip', 'registered_phone', 'registered_status',
-        'registered_active', 'registered_date', 'registered_link', 'matched_ids', 'review_date', 'prior_reason'])
+        'registered_active', 'registered_date', 'registered_link', 'matched_ids', 'review_date', 'prior_reason']
+        + REVIEW_COLUMNS)
     counts = Counter(r['task'] for r in locations if not r['nearby'])
     dump(dest / 'summary.json', dict(edition=edition, asOf=bundle['asOf'], watched=bundle['market'],
          watchedChecks=counts, dossiers=len(dossiers), groups=len(patterns),
          registrationHistory=Counter(r['matches'] for r in history),
+         registrationReviews=Counter(r['review_state'] for r in history),
          warning='Review prompts only. A flag can be explained by an existing decision. Shared hosts, '
                  'building addresses and provider listings cannot establish ownership, network status or volume.'))
     print('Private work lists', dest)
