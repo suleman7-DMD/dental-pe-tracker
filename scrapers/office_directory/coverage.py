@@ -148,6 +148,36 @@ def score(protocol, references, offices, decisions, today):
                       'These counts do not measure market recall or accuracy.')
 
 
+def check_reverse(sample, offices, decisions, reverse, today):
+    """Keep searches by saved contact separate from the pre-match reference."""
+    matches = {r['match'] for r in decisions if r['result'] == 'present'}
+    inside = {r['id']: r for r in offices if r['zip'] in sample}
+    missing = inside.keys() - matches
+    reviewed = set()
+    evidence = Counter()
+    for row in reverse:
+        key = row.get('id')
+        source = row.get('contactEvidence')
+        if not isinstance(key, str) or key not in missing or key in reviewed:
+            raise ValueError('Review only distinct directory-only contacts from the frozen ZIPs')
+        office = inside[key]
+        if (row.get('zip') != office['zip'] or row.get('savedWebsite') is not bool(office.get('website'))
+                or source not in ('practice', 'practice_index', 'other_index')
+                or not valid_date(row.get('checked'), today) or not links(row)):
+            raise ValueError(f'Check the reverse comparison for {key}')
+        evidence[source] += 1
+        reviewed.add(key)
+    if reviewed != missing:
+        raise ValueError('Review every directory-only office in the sampled ZIPs')
+
+    def group(has_website):
+        keys = {k for k, o in inside.items() if bool(o.get('website')) == has_website}
+        return dict(directory=len(keys), present=len(keys & matches), directoryOnly=len(keys & missing))
+
+    return dict(withWebsite=group(True), withoutWebsite=group(False),
+                directoryOnlyEvidence=dict(sorted(evidence.items())))
+
+
 def compare(out: Path, manifest_path: Path):
     folder = manifest_path.parent
     manifest = load(manifest_path)
@@ -163,7 +193,11 @@ def compare(out: Path, manifest_path: Path):
     today = dt.datetime.now(dt.timezone.utc).date()
     validate_inputs(protocol, refs, watched, today)
     offices = [r for r in bundle['offices'] if r['zip'] in watched]
-    result = score(protocol, refs, offices, lines(folder / 'crosswalk.jsonl'), today)
+    decisions = list(lines(folder / 'crosswalk.jsonl'))
+    result = score(protocol, refs, offices, decisions, today)
+    reverse = folder / 'reverse.jsonl'
+    if reverse.exists():
+        result['reverse'] = check_reverse(protocol['sample'], offices, decisions, lines(reverse), today)
     dump(out / 'coverage.json', result)
     print(json.dumps(result['totals'], indent=2))
     return result

@@ -152,6 +152,12 @@ Use the full revision printed in the sample folder name as `REVISION`. The draw 
 
 Point `score --run` at a particular frozen audit to reproduce an older score. A prepared run uses only the audit matching its current edition. With a public audit directory the scorer checks the rubric, decisions and arithmetic. Replaying the draw also requires the private frozen edition and sample. The [benchmark](../scrapers/office_directory/benchmark.py) compares contact and building matches against a separate plan directory. Keep that network out of discovery and tuning while using it as a held-out reference. Neither check estimates total market coverage.
 
+The [ZIP coverage study](quality/2026-12-20-followup/coverage/README.md) starts with an external list. Compare only against its original edition. The private folder in `FROZEN` must contain that edition's `edition.json`. The command checks hashes and the draw, validates one decision per reference and checks every directory-only row when a reverse log is present. It writes `coverage.json` next to the frozen edition. Keep later corrections separate.
+
+~~~sh
+./directory/run coverage --run "$FROZEN" --file directory/quality/2026-12-20-followup/coverage/manifest.json
+~~~
+
 ### Source map
 
 - [Illinois equipment facilities](https://public.iema.state.il.us/RadHealthFacilitySearch/), [CMS NPPES](https://download.cms.gov/nppes/NPI_Files.html) and [Illinois professional licenses](https://data.illinois.gov/Business-and-Workforce/Professional-Licensing/pzzh-kp68) provide site and practitioner signals.

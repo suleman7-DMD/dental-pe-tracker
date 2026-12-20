@@ -80,6 +80,24 @@ class CoverageTest(TestCase):
         self.assertEqual(report['totals']['reviewOnly'], 1)
         self.assertEqual(report['primaryOverlap']['matches'], 0)
 
+    def test_reverse_search_cannot_credit_an_additional_match(self):
+        rows = [dict(self.row, website=self.urls[0]), dict(self.row, id='other'),
+                dict(self.row, id='outside', zip='60500')]
+        follow = dict(id='other', zip='60601', savedWebsite=False, checked='2026-01-03',
+                      contactEvidence='other_index', links=self.urls)
+
+        def check(records):
+            return c.check_reverse(self.protocol['sample'], rows, [self.decision], records, self.today)
+
+        result = check([follow])
+        self.assertEqual(result['withoutWebsite'], dict(directory=1, present=0, directoryOnly=1))
+        self.assertEqual(result['withWebsite'], dict(directory=1, present=1, directoryOnly=0))
+        for changed in ([], [follow, follow], [dict(follow, id='outside')], [dict(follow, id='office-1')],
+                        [dict(follow, savedWebsite=True)], [dict(follow, links=[])],
+                        [dict(follow, contactEvidence='unverified')]):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                check(changed)
+
     def test_frozen_listing_and_edition(self):
         with TemporaryDirectory() as root, redirect_stdout(StringIO()):
             folder = Path(root)
