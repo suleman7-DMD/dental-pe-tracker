@@ -82,7 +82,15 @@ In `--discover`, `shared_building` identifies a possible additional office in a 
 ./directory/run build --run "$RUN"
 ~~~
 
-The map step matters after new streets or suites. `build --offline` uses a complete cache without contacting the database and skips comparison to live. Keep working drafts and run folders out of Git. Check [the review validator](../scrapers/office_directory/decisions.py) and [the resolver](../scrapers/office_directory/resolve.py) for edge cases. For example, separate offices sharing a suite require named peer evidence. A chain using a central phone needs branch-specific booking evidence. These rules can be improved with tested examples.
+The map step matters after new streets or suites. `build --offline` uses a complete cache without contacting the database and skips comparison to live. Keep working drafts and run folders out of Git. Check [the review validator](../scrapers/office_directory/decisions.py) and [the resolver](../scrapers/office_directory/resolve.py) for edge cases. A chain using a central phone needs branch-specific booking evidence.
+
+### Two practices at one suite
+
+An exact suite match normally blocks a second office. Check separate patient-facing names, phone lines, independent advertising, general care and any overlap in equipment or clinicians. Check for a sale, succession, referral, departmental line or alternate number. If they are separate practices, explain why in two dated reviews. This distinction describes scheduling and care. Legal ownership may be unknown.
+
+- Both reviews must name the other office in `independent_neighbors` and cite **both** Illinois facility pages in `links`. For each contact the build requires one active nonmobile facility with the exact suite and phone, plus a corroborating general dentist source. Separate provider listings alone cannot qualify.
+- Set `suite_booking` to the cited practice website showing how to make an appointment. For a practice without a website, use a dated ad showing the name, location and appointment contact in a publication with a page anchor such as `.pdf#page=6`. At least one office needs a direct website. The reviewer reads the evidence and checks the advertising date. The program checks the links, separate domains, review dates and matching registrations.
+- Review both offices together on the same date. A later edit must supply the booking evidence again. If a peer is withheld or moves to a distinct unit, the published exception ends. Each practice gets its own ID and can share a map point. Preserve any useful disambiguation as a contact note.
 
 ## Add practice notes
 

@@ -10,8 +10,9 @@ from pathlib import Path
 import re
 import tempfile
 
+from .evidence import DIRECTORY_DOMAIN
 from .identity import phone, site
-from .sites import normalize, public_url
+from .sites import domain, normalize, public_url
 from .sources import ROOT, digest, emit, lines, load
 
 JOURNAL = ROOT / 'directory/reviews.jsonl'
@@ -21,8 +22,24 @@ OPTIONS = {'shared_booking', 'prior_removal_reviewed'}
 IDENTIFIER = re.compile('[a-zA-Z0-9-]{3,100}')
 
 
+def booking_evidence(row):
+    """A reviewer identified a patient contact on the practice site or in a print ad."""
+    url = row.get('suite_booking')
+    if not public_url(url) or url not in row.get('links', ()) or not normalize(url):
+        return False
+    host = domain(url)
+    if DIRECTORY_DOMAIN.search(host) or host.endswith(('.gov', '.state.il.us')):
+        return False
+    if row.get('website'):
+        return url == row['website'] == normalize(url)
+    return bool(re.search(r'\.pdf#page=[1-9][0-9]*$', url, re.I))
+
+
 def check_neighbors(row):
     """Exceptions name specific peer offices. A flag on one listing is never sufficient."""
+    if 'suite_booking' in row and not (
+            row.get('independent_neighbors') and site(row).unit and booking_evidence(row)):
+        raise ValueError('Missing peer, suite or cited patient booking evidence for ' + row['id'])
     if 'independent_neighbors' not in row:
         return
     peers = row['independent_neighbors']
@@ -71,7 +88,7 @@ def validate_decision(r, as_of):
     if not (isinstance(urls, list) and 1 <= len(urls) <= 10 and all(public_url(url) for url in urls)):
         raise ValueError('Add public HTTPS evidence links')
     if r['action'] == 'include':
-        if r.keys() - BASE - set(FIELDS) - OPTIONS - {'independent_neighbors'}:
+        if r.keys() - BASE - set(FIELDS) - OPTIONS - {'independent_neighbors', 'suite_booking'}:
             raise ValueError('Unexpected office fields')
         check_neighbors(r)
         if not all(require_text(r.get(field), 200) for field in FIELDS[:-1]):

@@ -4,13 +4,15 @@ from collections import defaultdict
 from types import SimpleNamespace
 from unittest import TestCase
 
-from scrapers.office_directory.decisions import check_neighbors
+from scrapers.office_directory.decisions import check_neighbors, preserve_review, validate_decision
 from scrapers.office_directory.identity import site, phone
+from scrapers.office_directory.notices import withhold
 from scrapers.office_directory.release import SCHEMA, safe_cell, summary, validate
 from scrapers.office_directory.resolve import (
     Resolver, clinical_evidence, current_contact, independent_neighbors, preferred_page, separate_booking_pages,
     unresolved_neighbors,
 )
+from scrapers.office_directory.sources import FACILITIES
 from scrapers.office_directory.store import decode, encode
 
 
@@ -194,6 +196,86 @@ class SharedBuildingTest(TestCase):
             self.assertFalse(separate_booking_pages(a, dict(b, **patch)))
         with self.assertRaises(ValueError):
             validate(bundle(a, dict(b, address=a['address'])))
+
+
+class SharedSuiteTest(TestCase):
+    def setUp(self):
+        self.records = [FACILITIES + 'Facility?facilityId=' + f for f in ('1234567', '7654321')]
+        web = 'https://prairie.org/office/'
+        ad = 'https://sample.org/program.pdf#page=6'
+        addr = '555 N Sample Ave Ste 20'
+        self.a = office(1, address=addr, independent_neighbors=['office-2'], facility='1234567',
+                        grade='direct', website=web, suite_booking=web, links=[web, *self.records])
+        self.b = office(2, address=addr, independent_neighbors=['office-1'], facility='7654321',
+                        suite_booking=ad, links=[ad, *self.records])
+
+    def test_two_agreeing_reviews_and_distinct_appointment_contacts(self):
+        for one, two in ((self.a, self.b), (self.b, self.a)):
+            validate(bundle(one, two))
+            a = site(one)
+            ctx = SimpleNamespace(rows={one['id']: one}, by_phone=defaultdict(list),
+                                  by_house={(a.zip, a.house): [(one['id'], a, phone(one['phone']))]})
+            n = phone(two['phone'])
+            self.assertEqual(Resolver.collision(ctx, a, n, review=two), (None, None))
+            self.assertEqual(Resolver.collision(ctx, a, n)[1], 'suite_occupied')
+            self.assertEqual(Resolver.collision(ctx, a, phone(one['phone']), review=two)[1], 'shared_contact')
+            review = {k: one[k] for k in ('id', 'address', 'phone', 'city', 'zip', 'name', 'website',
+                                           'links', 'suite_booking', 'independent_neighbors')}
+            review.update(action='include', date=DATE, note='Separate appointments')
+            validate_decision(review, dt.date.fromisoformat(DATE))
+            new = dict(review)
+            new.pop('suite_booking')
+            preserve_review(review, new)
+            self.assertNotIn('suite_booking', new)
+            with self.assertRaises(ValueError):
+                validate_decision(dict(review, suite_booking=self.records[0]), dt.date.fromisoformat(DATE))
+
+    def test_matching_suite_does_not_bypass_other_conflicts(self):
+        self.a.update(npi='1234567890', clinicians=['1234567890'])
+        for changes in (dict(phone=self.a['phone']), dict(website=self.a['website']),
+                        dict(links=self.b['links'][:-1]), dict(links=self.b['links'][1:]),
+                        dict(sources={'iema': DATE, 'review': DATE}),
+                        dict(sources={'nppes': DATE, 'review': DATE}),
+                        dict(sources=dict(self.b['sources'], review='2026-12-18')),
+                        dict(facility=None), dict(facility=self.a['facility']), dict(facility='1111111'),
+                        dict(clinicians=self.a['clinicians']), dict(npi=self.a['npi']),
+                        dict(address='555 N Sample Ave'), dict(address='555 N Sample Ave Ste 30'),
+                        dict(name=self.a['name']), dict(independent_neighbors=['office-3'])):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                validate(bundle(self.a, dict(self.b, **changes)))
+        for key in ('suite_booking', 'independent_neighbors'):
+            other = dict(self.b)
+            other.pop(key)
+            with self.assertRaises(ValueError):
+                validate(bundle(self.a, other))
+
+    def test_require_at_least_one_practice_page_and_a_cited_contact_per_office(self):
+        for url in ('https://sample.org/', 'https://sample.org/program.pdf', 'https://sample.org/file.pdf#page=0',
+                    'https://www.prairie.org/file.pdf#page=2', 'https://example.gov/plan.pdf#page=2',
+                    'https://www.yellowpages.com/ads.pdf#page=2', self.records[1]):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                validate(bundle(self.a, dict(self.b, suite_booking=url, links=[url, *self.records])))
+        url = 'https://another.org/day.pdf#page=3'
+        with self.assertRaises(ValueError):
+            validate(bundle(dict(self.a, suite_booking=url, grade='reviewed', website=None,
+                                 links=[url, *self.records]), self.b))
+        with self.assertRaises(ValueError):
+            validate(bundle(self.a, dict(self.b, address='555 N Sample Ave', suite_booking=None)))
+        other = dict(self.b, address='555 N Sample Ave')
+        other.pop('suite_booking')
+        with self.assertRaisesRegex(ValueError, 'same-suite peer'):
+            validate(bundle(self.a, other))
+
+    def test_closure_retires_a_surviving_peers_exception(self):
+        page = dict(url=self.a['website'], phones=[phone(self.a['phone'])], zips=['60602'],
+                    visits_ended=True, change=True, title='Office', dental=True, blocked=False)
+        ctx = SimpleNamespace(rows={r['id']: r for r in (self.a, self.b)}, queue={}, audit=[],
+                              e=SimpleNamespace(notices={'prairie.org': [page]}))
+        kept = withhold(ctx, [self.a, self.b], {})
+        self.assertEqual(kept, [self.b])
+        self.assertNotIn('suite_booking', self.b)
+        self.assertNotIn('independent_neighbors', self.b)
+        validate(bundle(*kept))
 
 
 class ClinicalTest(TestCase):

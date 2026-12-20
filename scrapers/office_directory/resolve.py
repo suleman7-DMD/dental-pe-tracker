@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from dataclasses import replace
 from urllib.parse import urlsplit
 
-from .decisions import latest
+from .decisions import booking_evidence, latest
 from .evidence import (DIRECTORY_DOMAIN, RESTRICTED, SPECIALTY, clean_name, current,
                        legacy_name, related)
 from .geo import (UNIT_VARIANTS, business_anchors, corroborated_pins, meters,
@@ -16,7 +16,7 @@ from .identity import compact, compatible, phone, same_building, site, tel
 from .postal import CITIES
 from .quality import suggested_unit
 from .sites import domain, normalize
-from .sources import ROOT, lines, load
+from .sources import FACILITIES, ROOT, lines, load
 
 
 def signature(value):
@@ -112,18 +112,33 @@ def unresolved_neighbors(row, peers, index, as_of):
     return sorted(pending)
 
 
+def independent_suite(left, right):
+    """Additional evidence required when both contacts explicitly give the same unit."""
+    records = set()
+    for row in (left, right):
+        if not (booking_evidence(row) and row.get('facility') and
+                'iema' in row['sources'] and row['sources'].keys() & {'bcbsil', 'dominion', 'nppes'}):
+            return False
+        records.add(FACILITIES + 'Facility?facilityId=' + row['facility'])
+    return (len(records) == 2 and records <= set(left['links']) & set(right['links'])
+            and left['sources'].get('review') == right['sources'].get('review')
+            and any(r.get('website') and r['grade'] == 'direct' for r in (left, right))
+            and domain(left['suite_booking']) != domain(right['suite_booking']))
+
+
 def independent_neighbors(left, right):
-    """Two general offices in one building where a suite number is unavailable.
+    """Two separately reviewed general offices in one building.
 
     The two reviews must identify each other. During publication the registration
     and clinical evidence are derived from current inputs, never from reviewer fields.
-    An explicit unit conflict or repeated booking line remains a hard stop.
+    Identical units need additional reciprocal evidence. A repeated line always fails.
     """
     if (right['id'] not in left.get('independent_neighbors', ()) or
             left['id'] not in right.get('independent_neighbors', ())):
         return False
     a, b = site(left), site(right)
-    if a.building != b.building or (a.unit and b.unit):
+    if a.building != b.building or (a.unit and b.unit and
+                                    (a != b or not independent_suite(left, right))):
         return False
     if not (left.get('facility') and right.get('facility')):
         # A separate practice can share an X-ray installation. If either office
@@ -389,10 +404,10 @@ class Resolver:
                 return k, 'shared_contact'
             if a.unit and b.unit and a.unit != b.unit:
                 continue
-            if a.unit and b.unit:
-                return k, 'suite_occupied'
             if review and independent_neighbors(review, self.rows[k]):
                 continue
+            if a.unit and b.unit:
+                return k, 'suite_occupied'
             return k, 'suite_uncertain'
         if n:
             for k, other in self.by_phone[n]:
@@ -474,6 +489,11 @@ class Resolver:
             row['links'] = evidence_urls
         if review and review.get('independent_neighbors'):
             row['independent_neighbors'] = review['independent_neighbors']
+            if 'suite_booking' in review:
+                # A telephone match with a missing suite is insufficient here.
+                if len(iema) != 1 or site(iema[0]) != a or phone(iema[0]['phone']) != n:
+                    raise ValueError('Expected one exact shared-suite facility match for ' + key)
+                row['suite_booking'] = review['suite_booking']
         conflict, reason = self.collision(a, n, review=row if review else None)
         if conflict:
             raise ValueError(f'Unresolved {reason} between {key} and {conflict}')
@@ -528,6 +548,8 @@ class Resolver:
                 # A later hold or an expired review removes the exception with it.
                 active = unresolved_neighbors(review, peers, index, self.e.as_of)
                 self.manual[key] = dict(review, independent_neighbors=active)
+                if not any(site(index[k]) == a for k in active):
+                    self.manual[key].pop('suite_booking', None)
             self.publish(key=key, a=a, n=n, name=review['name'], city=review['city'], rule='manual',
                          x=self.e.proof(a, n), reviewed=True, date=review['date'], url=review.get('website'),
                          note=review['note'], prior=legacy.get(key), evidence_urls=review['links'])

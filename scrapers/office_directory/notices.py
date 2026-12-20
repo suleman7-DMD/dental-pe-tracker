@@ -96,4 +96,6 @@ def withhold(res, rows, hosts):
             peers = [k for k in row.pop('independent_neighbors') if k not in rejected]
             if peers:
                 row['independent_neighbors'] = peers
+            if 'suite_booking' in row and not any(site(res.rows[k]) == site(row) for k in peers):
+                row.pop('suite_booking')
     return [row for row in rows if row['id'] not in rejected]

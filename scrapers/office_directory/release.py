@@ -168,6 +168,8 @@ def validate(bundle, publish=False):
         for other in row.get('independent_neighbors', ()):
             if other not in indexed or not independent_neighbors(row, indexed[other]):
                 raise ValueError(f'Unverified shared building for {key} and {other}')
+        if 'suite_booking' in row and not any(site(indexed[k]) == a for k in row['independent_neighbors']):
+            raise ValueError('Missing same-suite peer for ' + key)
         if (a.house, n) in house_contact or any(not separate_booking_pages(row, prior)
                                                for prior in zip_contact[a.zip, n]):
             raise ValueError('Potential duplicate contact ' + key)
