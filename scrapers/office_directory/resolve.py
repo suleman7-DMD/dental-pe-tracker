@@ -93,6 +93,25 @@ def separate_booking_pages(left, right):
     return all(paths) and paths[0] != paths[1]
 
 
+def unresolved_neighbors(row, peers, index, as_of):
+    """Retire shared-building exceptions when later evidence supplies both units.
+
+    The other office can still have the original peer in its signed review.
+    Keep a same-unit collision in the validation path even after an edit.
+    """
+    a = site(row)
+    pending = []
+    for key in peers:
+        other = index[key]
+        if other['action'] != 'include' or not current(other['date'], as_of):
+            continue
+        b = site(other)
+        if a.building == b.building and a.unit and b.unit and a.unit != b.unit:
+            continue
+        pending.append(key)
+    return sorted(pending)
+
+
 def independent_neighbors(left, right):
     """Two general offices in one building where a suite number is unavailable.
 
@@ -507,8 +526,7 @@ class Resolver:
                 if set(peers) - index.keys():
                     raise ValueError('Unknown reviewed neighbor of ' + key)
                 # A later hold or an expired review removes the exception with it.
-                active = sorted(k for k in peers if index[k]['action'] == 'include'
-                                and current(index[k]['date'], self.e.as_of))
+                active = unresolved_neighbors(review, peers, index, self.e.as_of)
                 self.manual[key] = dict(review, independent_neighbors=active)
             self.publish(key=key, a=a, n=n, name=review['name'], city=review['city'], rule='manual',
                          x=self.e.proof(a, n), reviewed=True, date=review['date'], url=review.get('website'),

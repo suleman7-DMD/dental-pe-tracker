@@ -9,6 +9,7 @@ from scrapers.office_directory.identity import site, phone
 from scrapers.office_directory.release import SCHEMA, safe_cell, summary, validate
 from scrapers.office_directory.resolve import (
     Resolver, clinical_evidence, current_contact, independent_neighbors, preferred_page, separate_booking_pages,
+    unresolved_neighbors,
 )
 from scrapers.office_directory.store import decode, encode
 
@@ -100,6 +101,19 @@ class SharedBuildingTest(TestCase):
     def test_two_different_suites_need_no_special_handling(self):
         validate(bundle(office(1, address='555 N Sample Ave Ste 100'),
                         office(2, address='555 N Sample Ave Ste 101')))
+
+    def test_confirming_a_suite_retires_only_the_obsolete_peer_exception(self):
+        first = dict(self.first, address='555 N Sample Ave Ste 3')
+        second = dict(self.other, address='555 N Sample Ave Ste 2', action='include', date=DATE)
+        third = dict(office(3), action='include', date=DATE)
+        index = {r['id']: r for r in (second, third)}
+        today = dt.date.fromisoformat(DATE)
+        self.assertEqual(unresolved_neighbors(first, list(index), index, today), ['office-3'])
+        self.assertEqual(unresolved_neighbors(self.first, list(index), index, today), sorted(index))
+        second['address'] = first['address']
+        self.assertEqual(unresolved_neighbors(first, list(index), index, today), sorted(index))
+        with self.assertRaises(ValueError):
+            validate(bundle(first, self.other | {'address': first['address']}))
 
     def test_manual_decisions_must_identify_each_other(self):
         self.assertTrue(independent_neighbors(self.first, self.other))
