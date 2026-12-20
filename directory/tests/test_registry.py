@@ -75,3 +75,53 @@ class RegistryTest(TestCase):
         self.assertEqual(recent[0]['same_phone'], OFFICE['id'])
         with self.assertRaisesRegex(ValueError, 'predates'):
             registry.records({}, [{'phone': '3125550100'}], TODAY)
+
+    def test_omitted_and_opposing_directions_remain_separate_from_strict_matches(self):
+        west = dict(OFFICE, address='123 W Main St, Ste 8')
+        sites = [dict(NPI, address='123 Main St', suite='8', phone=OFFICE['phone']),
+                 dict(NPI, address='123 E Main St', suite='10')]
+        _, recent = registry.records({'offices': [west]}, sites, TODAY)
+        frozen = json.dumps(recent)
+        hints = list(registry.address_flags([west], recent))
+        self.assertEqual(json.dumps(recent), frozen)
+        self.assertEqual({r['overlap'] for r in recent}, {'other_building', 'unlinked'})
+        self.assertEqual({(x['reason'], x['phone_comparison'], x['unit_comparison']) for x in hints},
+                         {('missing_direction', 'same', 'same'),
+                          ('different_directions', 'different', 'different')})
+
+    def test_compass_street_names_and_unrelated_addresses(self):
+        north = dict(OFFICE, address='123 W North Ave')
+        rejected = [dict(NPI, address='123 W South Ave'), dict(NPI, address='123 North St'),
+                    dict(NPI, address='123 North Ave', zip='60604'), dict(NPI, address='125 North Ave'),
+                    dict(NPI, address='PO Box 123'), dict(NPI, address='123 W North Avenue')]
+        self.assertEqual(list(registry.address_flags([north], rejected)), [])
+        item, = registry.address_flags([north], [dict(NPI, address='123 North Ave', phone=None)])
+        self.assertEqual(item['reason'], 'missing_direction')
+        self.assertEqual((item['phone_comparison'], item['unit_comparison']), ('unknown', 'unspecified'))
+
+    def test_suffix_review_keeps_street_and_boulevard_separate(self):
+        office = dict(OFFICE, address='123 N Main St Ste 9')
+        rows = [dict(NPI, address='123 N Main Blvd', suite='9'),
+                dict(NPI, address='123 N Main Mallard'), dict(NPI, address='123 S Main Ave')]
+        _, recent = registry.records({'offices': [office]}, rows, TODAY)
+        item, = registry.address_flags([office], recent)
+        self.assertEqual((item['reason'], item['unit_comparison']), ('different_suffixes', 'same'))
+        self.assertTrue(all(x['overlap'] == 'unlinked' for x in recent))
+
+    def test_distinct_unit_at_the_same_building_and_phone_is_visible(self):
+        practice = dict(OFFICE, address='123 Main St, Ste 02')
+        registration = dict(NPI, address='123 Main St', suite='2', phone=OFFICE['phone'])
+        item, = registry.address_flags([practice], [registration])
+        self.assertEqual((item['reason'], item['phone_comparison'], item['unit_comparison']),
+                         ('check_unit', 'same', 'different'))
+        self.assertEqual(item['office_id'], practice['id'])
+        self.assertEqual(list(registry.address_flags([practice], [NPI])), [])
+
+    def test_matching_room_suppresses_unrelated_neighbors_but_keeps_shared_phone(self):
+        first = dict(OFFICE, address='123 Main St Ste 1')
+        second = dict(OFFICE, id='two', address='123 Main St Ste 2', phone='3125550169')
+        reg = dict(NPI, suite='2', phone=second['phone'])
+        self.assertEqual(list(registry.address_flags([first, second], [reg])), [])
+        flag, = registry.address_flags([first, second], [dict(reg, phone=first['phone'])])
+        self.assertEqual(flag['office_id'], first['id'])
+        self.assertEqual(flag['reason'], 'check_unit')

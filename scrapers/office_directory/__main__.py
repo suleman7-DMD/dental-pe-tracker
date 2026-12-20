@@ -17,7 +17,7 @@ def cli():
     parser = argparse.ArgumentParser(prog='./directory/run', description=__doc__)
     parser.add_argument('action', choices=['refresh', 'build', 'enrich', 'map', 'import', 'check', 'status', 'rollback',
                                           'benchmark', 'coverage', 'sample', 'score', 'next', 'apply', 'handoff',
-                                          'centers', 'website', 'registry', 'test'],
+                                          'centers', 'website', 'registry', 'permits', 'test'],
                         help='refresh downloads and resolves. build uses this run’s cache. status reads the live edition.')
     parser.add_argument('--run', type=Path, help='Resume or inspect a run folder. For score, a run or frozen audit folder.')
     parser.add_argument('--axle', type=Path, help='Optional local directory of unmodified Data Axle CSV exports.')
@@ -56,8 +56,8 @@ def cli():
         parser.error('coverage requires --run <original edition folder> --file <coverage manifest>')
     if args.draft and args.action != 'next':
         parser.error('--draft is for next')
-    if args.offline and (args.action not in ('build', 'centers') or args.publish):
-        parser.error('--offline is for local build previews and cached center reviews')
+    if args.offline and (args.action not in ('build', 'centers', 'permits') or args.publish):
+        parser.error('--offline is for local builds and cached center or permit reviews')
     if args.action == 'rollback' and (not args.publish or not re.fullmatch('[0-9a-f]{64}', args.edition or '')):
         parser.error('rollback requires --edition <revision> and --publish')
     if args.action == 'import' and not args.axle:
@@ -91,7 +91,7 @@ def main():
     base = ROOT / 'data/office_directory'
     run = args.run
     if not run and args.action in ('apply', 'next', 'enrich', 'build', 'sample', 'score',
-                                   'benchmark', 'map', 'handoff', 'centers', 'website', 'registry'):
+                                   'benchmark', 'map', 'handoff', 'centers', 'website', 'registry', 'permits'):
         prepared = sorted(p.parent for p in base.glob('????-??-??/edition.json'))
         if prepared:
             run = prepared[-1]
@@ -131,6 +131,10 @@ def main():
     if args.action == 'registry':
         from .registry import write
         write(out, args.file.expanduser() if args.file else None)
+        return
+    if args.action == 'permits':
+        from .permits import write
+        write(out, offline=args.offline)
         return
     if args.action == 'sample':
         audit.freeze(out, args.size)

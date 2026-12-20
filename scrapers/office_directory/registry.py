@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from dataclasses import replace
 import datetime as dt
 from itertools import zip_longest
 
-from .identity import phone, same_building, site
+from .identity import SUFFIX_VALUES, comparison_street, has_prefix, phone, same_building, site
 from .release import report
 from .sources import NEARBY, digest, dump, lines, load
 from .store import encode
@@ -78,6 +79,50 @@ def records(contacts, registrations, as_of):
         recent, key=lambda r: (r['overlap'], r['nearby'], r['zip'], r['npi'], r['site']))
 
 
+def address_flags(offices, recent):
+    """Private comparisons. Preserve strict matches even if a potential address variant exists."""
+    indexed = defaultdict(list)
+    for office in offices:
+        a = site(office)
+        if a.valid:
+            indexed[a.zip, a.house].append((a, office))
+    for row in recent:
+        b = site(row)
+        if not b.valid:
+            continue
+        candidates = indexed.get((b.zip, b.house), ())
+        known_unit = any(b.unit and a.unit == b.unit and same_building(a, b)
+                         and not a.conflict and not b.conflict for a, _ in candidates)
+        for a, office in candidates:
+            number, contact = phone(row.get('phone')), phone(office.get('phone'))
+            line = 'unknown' if not number or not contact else 'same' if number == contact else 'different'
+            if a.conflict or b.conflict:
+                unit = 'ambiguous'
+            elif not a.unit or not b.unit:
+                unit = 'unspecified'
+            else:
+                unit = 'same' if a.unit == b.unit else 'different'
+            if same_building(a, b):
+                if unit not in ('different', 'ambiguous') or (known_unit and line != 'same'):
+                    continue
+                reason = 'check_unit'
+            else:
+                # Strip leading compass prefixes for this comparison only. North Ave is a name.
+                left, right = comparison_street(a).split(), comparison_street(b).split()
+                da, db = has_prefix(left), has_prefix(right)
+                if (len(left) > 1 and left[:-1] == right[:-1] and left[-1] != right[-1]
+                        and left[-1] in SUFFIX_VALUES and right[-1] in SUFFIX_VALUES):
+                    reason = 'different_suffixes'
+                elif (da or db) and same_building(replace(a, street=' '.join(left[int(da):])),
+                                                  replace(b, street=' '.join(right[int(db):]))):
+                    reason = 'different_directions' if da and db else 'missing_direction'
+                else:
+                    continue
+            yield dict(npi=row['npi'], site=row['site'], zip=b.zip, address=row['address'],
+                       suite=row.get('suite'), office_id=office['id'], office_name=office['name'],
+                       office_address=office['address'], reason=reason, phone_comparison=line, unit_comparison=unit)
+
+
 def write(out, expanded=None):
     bundle = load(out / 'edition.json')
     source = out / 'nppes.jsonl'
@@ -95,10 +140,14 @@ def write(out, expanded=None):
     report(dest / 'recent.csv', recent,
            ('npi org dba site enumerated updated phone address suite city zip nearby taxonomy '
             'overlap same_phone building').split())
+    flags = list(address_flags(bundle['offices'], recent))
+    report(dest / 'address-flags.csv', flags,
+           'npi site zip address suite office_id office_name office_address reason phone_comparison unit_comparison'.split())
     stats = dict(edition=encode(bundle)[0], asOf=bundle['asOf'], extract=digest(expanded or source),
                  fax=Counter(r['group'] for r in alerts), faxOnly=Counter(r['group'] for r in alerts if not r['also_phone']),
                  organizationSites=len(recent), organizations=len({r['npi'] for r in recent}),
-                 overlap=Counter(r['overlap'] for r in recent), nearby=sum(r['nearby'] for r in recent))
+                 overlap=Counter(r['overlap'] for r in recent), nearby=sum(r['nearby'] for r in recent),
+                 addressFlags=Counter(r['reason'] for r in flags))
     dump(dest / 'overview.json', stats)
     print('Fax conflicts', dict(stats['faxOnly']), 'organization site leads in trailing year', len(recent))
     print('Review only. Enumeration dates refer to NPIs. See', dest)
