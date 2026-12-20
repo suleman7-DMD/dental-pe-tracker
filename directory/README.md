@@ -21,6 +21,7 @@ RUN=data/office_directory/2026-12-20
 ~~~
 
 - `status` reads the published snapshot. `check` validates the hash, schema, client permissions, visibility and public read-back. With `--run` it also checks that the local edition matches. A local preview can legitimately differ.
+- If a database lock blocks verification, the verifier retries the entire private read once in a new read-only transaction. It never retries activation. If a check fails after activation, use `status` and `check` to establish what went live before considering another publish.
 - `handoff` verifies the local manifest and packet hashes and writes private CSVs to `$RUN/handoff/<edition>/`. It does no research and makes no changes to production. The files are generated outputs. Keep new work in separate drafts.
 - `locations.csv` begins with explicit questions to confirm, then machine-detected location or identity issues, neighboring offices and estimated pins. Read the existing explanation first. A repeated flag can already have a good answer.
 - `dossiers.csv` includes each office, pending topics, stale facts, available references and missing notes in four categories. A blank means there is no current attached note for that topic. Check team links, listings and other evidence separately.

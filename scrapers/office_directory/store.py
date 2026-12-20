@@ -157,9 +157,8 @@ def publish(bundle, rollback=None, expected=None):
     return key
 
 
-def verify(bundle=None):
-    """Compare persisted bytes, public reads, write privileges, and the underlying tracked counts."""
-    import time
+def _verified_snapshot(bundle):
+    """Read all private checks in the same read-only transaction."""
     from .release import validate
 
     with db() as c:
@@ -182,6 +181,20 @@ def verify(bundle=None):
                             (select count(*) from public.practices where ownership_tier is not null)
                      from public.practice_locations""")
         print('Legacy counts (census, detector floor, both markets, NPI mirror)', c.fetchone())
+    return key, stored
+
+
+def verify(bundle=None):
+    """Compare persisted bytes, public reads, write privileges, and the underlying tracked counts."""
+    import time
+
+    try:
+        key, stored = _verified_snapshot(bundle)
+    except psycopg2.errors.LockNotAvailable:
+        # DDL can briefly block legacy counts. Discard the failed transaction.
+        print('Verification read blocked by a lock. Retrying read once.')
+        time.sleep(1)
+        key, stored = _verified_snapshot(bundle)
     anon = env('NEXT_PUBLIC_SUPABASE_ANON_KEY')
     url = env('NEXT_PUBLIC_SUPABASE_URL').rstrip('/') + '/rest/v1/'
     with requests.Session() as s:
