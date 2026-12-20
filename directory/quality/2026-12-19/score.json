@@ -1,0 +1,60 @@
+{
+  "edition": "5f869e8bb419245f75bf4999a3258f553dffa33ca82e985ca0066ef6c1a3dc34",
+  "population": 2812,
+  "audited": 200,
+  "allFields": {
+    "matches": 189,
+    "total": 200,
+    "fraction": 0.945,
+    "wilson95": [
+      0.9042,
+      0.969
+    ]
+  },
+  "discrepancies": 5,
+  "inconclusive": 6,
+  "conclusiveOnly": {
+    "matches": 189,
+    "total": 194,
+    "fraction": 0.9742,
+    "wilson95": [
+      0.9411,
+      0.9889
+    ]
+  },
+  "byField": {
+    "identity": {
+      "yes": 196,
+      "no": 4
+    },
+    "address": {
+      "yes": 198,
+      "unknown": 2
+    },
+    "phone": {
+      "no": 1,
+      "yes": 195,
+      "unknown": 4
+    },
+    "general": {
+      "yes": 200
+    },
+    "active": {
+      "yes": 199,
+      "unknown": 1
+    }
+  },
+  "byEvidence": {
+    "practice": {
+      "discrepancy": 3,
+      "pass": 161,
+      "inconclusive": 4
+    },
+    "records": {
+      "pass": 28,
+      "discrepancy": 2,
+      "inconclusive": 2
+    },
+    "insufficient": {}
+  }
+}

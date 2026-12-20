@@ -1,4 +1,12 @@
-# Dental PE Consolidation Intelligence Platform
+# Chicagoland Dental
+
+[Search the directory](https://dental-pe-nextjs.vercel.app/) · [Explore the map](https://dental-pe-nextjs.vercel.app/map) · [Compare ZIPs](https://dental-pe-nextjs.vercel.app/zips)
+
+The primary product is a directory of general dental offices in the Chicago area. Start with the [current operator guide](directory/README.md), [research handoff](directory/HANDOFF.md) and [release evidence](directory/quality/2026-12-20/). The [Next.js app](https://github.com/suleman7-DMD/dental-pe-nextjs) has its own repository.
+
+Use `./directory/run` for this edition. The national tracker, its counts, its scheduled refreshes and the older dashboards below describe a separate historical system. An office in the current directory is a physical patient location. A dentist, a plan entry and an older tracker row can all refer to the same office.
+
+## Historical Dental PE Consolidation Intelligence Platform
 
 A data-driven intelligence platform that tracks private equity consolidation in U.S. dentistry. It scrapes deal announcements, monitors practice ownership changes, classifies every practice into 11 entity types, computes market saturation metrics (dental location density, buyable practice ratio, corporate share), scores markets for consolidation risk, and identifies acquisition targets — all in one place.
 

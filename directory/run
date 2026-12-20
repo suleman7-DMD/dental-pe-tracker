@@ -1,0 +1,18 @@
+#!/bin/sh
+# One entry point, usable from any working directory. All working data stays private.
+set -eu
+umask 077
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+base="$root/data/office_directory"
+mkdir -p "$base"
+venv="$base/.venv"
+if [ ! -x "$venv/bin/python" ]; then
+    python3 -c 'import sys; sys.version_info >= (3,11) or sys.exit("Please use Python 3.11 or later.")'
+    python3 -m venv "$venv"
+fi
+if ! cmp -s "$root/directory/requirements.txt" "$venv/installed.txt"; then
+    "$venv/bin/python" -m pip install --disable-pip-version-check -q -r "$root/directory/requirements.txt"
+    cp "$root/directory/requirements.txt" "$venv/installed.txt"
+fi
+export PYTHONPATH="$root"
+exec "$venv/bin/python" -u -m scrapers.office_directory "$@"
