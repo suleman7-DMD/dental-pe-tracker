@@ -1,5 +1,7 @@
 # Chicagoland Dental · research handoff
 
+**Start with the [follow-up record](quality/2026-12-20-followup/README.md) for work since the original recovery.** The sections below preserve the initial edition and its original questions. Use `./directory/run status` for the active revision and the current [operator instructions](README.md) for fresh research lists.
+
 **Session A owns evidence and the physical directory.** Session B has a [separate product brief](OPPORTUNITY.md) and owns the [frontend](https://github.com/suleman7-DMD/dental-pe-nextjs). The common goal is to help a dentist choose where to live, look for work and investigate a market. Keep improving the directory while the frontend evolves. Use [the operator guide](README.md) for commands.
 
 You have broad creative control. Revisit the geography, thresholds, sources, matching rules, queue ordering, tools and even architecture when the evidence warrants it. They are starting hypotheses. Try alternatives on copies, compare who enters and leaves, and inspect hard cases for false inclusions and exclusions. Keep enough history to revisit a decision. Favor actual usable contacts over any target count.
