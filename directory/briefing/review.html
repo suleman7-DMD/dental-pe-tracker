@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__CODE_HASH__'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Dental job review · Private tracker</title>
+<style>
+:root {color-scheme:light;--ink:#142f32;--muted:#526767;--accent:#096652;--edge:#d5e0dc;--soft:#eaf6ef;--paper:#fbfcf9;--amber:#865713}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f1;color:var(--ink);font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+main{margin:auto;max-width:1330px;padding:25px 4vw 50px}
+button,textarea,input,select{font:inherit;color:inherit;border:1px solid #b9cac5;border-radius:8px;background:white;padding:9px 13px;max-width:100%}
+button{font-weight:550;cursor:pointer;min-height:42px}
+textarea,input,select{width:100%}
+textarea{resize:vertical}
+button:hover{background:var(--soft);border-color:var(--accent)}
+:focus-visible{outline:3px solid #3778ad;outline-offset:3px}
+button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+button.primary:hover{background:#004637}
+button:disabled{opacity:.5;cursor:default}
+h1,h2,h3,p{margin:0 0 10px}
+h1{font-size:clamp(25px,3vw,37px);font-weight:660;line-height:1.15;letter-spacing:-.035em}
+h2{letter-spacing:-.025em;font-size:24px;line-height:1.22}
+h3{font-size:16px}
+a{color:#095c66;text-underline-offset:3px;font-weight:580}
+small,.muted{font-size:13px;color:var(--muted)}
+.row,.bar,.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar{justify-content:space-between}
+.actions{gap:7px}
+.eyebrow{font-weight:700;font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:.115em;margin-bottom:6px}
+#meta{margin-top:3px}
+#feedback{margin:11px 0;font-size:14px;font-weight:540;color:#26524c;min-height:18px}
+#feedback.error,.error{color:#93391c}
+#summary{display:flex;gap:0;flex-wrap:wrap;margin:0 0 16px;background:#173e3e;border-radius:13px;color:#f6fffb;padding:15px 18px}
+.stat{flex:1;padding:2px 14px;border-right:1px solid #43706d;min-width:110px}
+.stat:last-child{border:0}
+.stat span{display:block;font-size:12px;color:#c4dbd5}
+.stat strong{display:block;font-size:26px;font-weight:580;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+#workspace{display:grid;align-items:start;grid-template-columns:minmax(260px,32%) minmax(0,1fr);gap:18px}
+.box{background:white;border:1px solid var(--edge);border-radius:14px;min-width:0;overflow-wrap:anywhere}
+aside{position:sticky;top:12px}
+#tools{padding:14px;border-bottom:1px solid var(--edge)}
+#list{max-height:69vh;overflow-y:auto}
+#list button{display:block;text-align:left;width:100%;padding:14px 15px;border:none;border-bottom:1px solid var(--edge);border-radius:0}
+#list button:last-child{border-radius:0 0 13px 13px}
+#list button[aria-current=true]{background:var(--soft);box-shadow:inset 4px 0 var(--accent)}
+#list button span{display:block;font-size:13px;font-weight:450;color:var(--muted)}
+#list button strong{display:block;font-size:16px;font-weight:630;line-height:1.3;margin:3px 0 4px}
+#list button .flag{font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.045em;text-transform:uppercase}
+#list button .flag.check,.caution{color:var(--amber)}
+#detail{padding:clamp(16px,2.3vw,32px)}
+.block{padding-top:15px;margin-top:15px;border-top:1px solid var(--edge)}
+.callout{padding:13px 15px;background:#eef6f3;border-radius:9px;margin:12px 0}
+.callout.caution{background:#fcf4e4}
+.callout p:last-child,li p:last-child{margin:0}
+dl{display:grid;grid-template-columns:minmax(101px,24%) minmax(0,1fr);margin:0}
+dt,dd{padding:8px 0;border-bottom:1px solid #e9edea}
+dt{font-weight:580;color:var(--muted);font-size:13px;padding-right:10px}
+dd{margin:0}
+ul,ol{margin:8px 0 4px;padding-left:21px}
+li{margin:0 0 7px}
+details{margin-top:12px}
+details.box{padding:15px 18px}
+summary{cursor:pointer;font-weight:630}
+summary::marker{color:var(--accent)}
+label{display:block;font-size:13px;font-weight:600}
+label input,label select,label textarea{display:block;margin-top:5px;font-weight:400;font-size:15px}
+.formgrid{display:grid;gap:9px;grid-template-columns:1fr 1fr;margin-bottom:8px}
+#tools input{margin-bottom:7px}
+details .row{margin:8px 0}
+#lower details{max-height:68vh;overflow:auto}
+footer{padding:17px 4px}
+dialog{border-radius:15px;padding:24px;border:1px solid var(--edge);width:min(660px,94vw);color:var(--ink);max-height:94vh}
+dialog::backdrop{background:#10272999}
+dialog textarea{height:31vh;min-height:130px}
+label input[type=checkbox]{display:inline;width:auto;vertical-align:middle;margin:0 6px 0 0}
+#dated{width:auto}
+#back{display:none}
+.refs{margin:9px 0 0;display:flex;gap:13px;flex-wrap:wrap}
+@media(max-width:760px){
+main{padding:17px 12px 36px}#workspace{display:block}aside{position:static;margin-bottom:12px}
+#list{max-height:235px}#back{display:inline-block;margin-bottom:13px}
+.stat{min-width:30%;padding:4px 8px;border:0}#summary{padding:10px 8px}
+.stat strong{font-size:22px}.bar .actions{gap:5px}.actions button{font-size:13px;padding:8px 9px}
+#tools{padding:10px}dl{grid-template-columns:100px minmax(0,1fr)}.formgrid{grid-template-columns:1fr}
+}
+@media print{aside,button,dialog,.actions,#feedback{display:none!important}main{padding:0}#workspace{display:block}#summary{color:#111;background:white}.stat span{color:#444}}
+</style>
+<main>
+<header class="bar">
+<div><div class="eyebrow">Chicagoland Dental · Private tracker</div><h1>Job review</h1><div id="meta" class="muted"></div></div>
+<div class="actions">
+<button id="paste" class="primary">Paste briefing</button>
+<button id="save">Save history</button>
+<button id="load">Open history</button>
+<input type="file" accept="application/json,.json" id="historyFile" hidden>
+</div>
+</header>
+<div id="feedback" role="status" aria-live="polite"></div>
+<section id="summary" aria-label="Latest report"></section>
+<div id="workspace">
+<aside class="box" aria-label="Jobs">
+<div id="tools">
+<input type="search" id="search" aria-label="Find a job" placeholder="Find a practice, city or term">
+<select id="filter" aria-label="Job list">
+<option value="today">Latest briefing</option><option value="changes">Latest changes</option>
+<option value="shortlist">Featured jobs</option><option value="review">Check location</option>
+<option value="tracking">My follow-ups</option><option value="older">Earlier cards</option><option value="all">All individual cards</option>
+</select>
+</div>
+<nav id="list" aria-label="Choose a job"></nav></aside>
+<article class="box" id="detail" tabindex="-1"></article>
+</div>
+<div id="lower"></div>
+<footer class="muted" id="snapshot"></footer>
+</main>
+<dialog id="input">
+<div class="bar"><h2>Add a briefing</h2><button id="cancel">Cancel</button></div>
+<p>Paste the dated daily report, including the changes and featured jobs. Keep the headings. Plain text and Markdown both work.</p>
+<textarea id="source" aria-label="Daily job briefing" spellcheck="false" autocomplete="off" placeholder="Paste a daily job briefing here"></textarea>
+<div class="row"><label>Fallback date <input type="date" id="dated"></label></div>
+<p><label><input type="checkbox" id="follow">Include private follow-up headings and action rows</label></p>
+<p class="muted">Processed in this file. No uploads or messages. Pasted details may be personal. Keep any saved history private.</p>
+<p id="inputStatus" role="alert" class="error"></p>
+<button class="primary" id="import">Review changes</button>
+</dialog>
+<script type="application/json" id="data">__DATA__</script>
+<script type="module">__MODULE__</script>
+</html>

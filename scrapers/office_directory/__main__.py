@@ -17,7 +17,7 @@ def cli():
     parser = argparse.ArgumentParser(prog='./directory/run', description=__doc__)
     parser.add_argument('action', choices=['refresh', 'build', 'enrich', 'map', 'import', 'check', 'status', 'rollback',
                                           'benchmark', 'coverage', 'sample', 'score', 'next', 'apply', 'handoff',
-                                          'centers', 'website', 'registry', 'permits', 'test'],
+                                          'centers', 'website', 'registry', 'permits', 'briefing', 'test'],
                         help='refresh downloads and resolves. build uses this run’s cache. status reads the live edition.')
     parser.add_argument('--run', type=Path, help='Resume or inspect a run folder. For score, a run or frozen audit folder.')
     parser.add_argument('--axle', type=Path, help='Optional local directory of unmodified Data Axle CSV exports.')
@@ -36,8 +36,8 @@ def cli():
                        help='Use the profile workflow instead of changing office identities (next or apply).')
     parser.add_argument('--id', help='Look up one research item with next.')
     parser.add_argument('--size', type=int, default=audit.SAMPLE_N, help='Number of listings to randomly sample.')
-    parser.add_argument('--file', type=Path, help='JSON Lines decisions, coverage manifest or matching expanded NPPES extract.')
-    parser.add_argument('--draft', type=Path, help='Write incomplete decisions for the selected items to a new private file.')
+    parser.add_argument('--file', type=Path, help='Decisions, coverage manifest, expanded NPPES extract or private briefing text.')
+    parser.add_argument('--draft', type=Path, help='New private file for pending decisions or a briefing review.')
     parser.add_argument('--preview', action='store_true', help='Validate a review batch without saving or publishing.')
     args = parser.parse_args()
     if args.limit < 1 or args.limit > 1000:
@@ -54,8 +54,8 @@ def cli():
         parser.error('apply requires --file')
     if args.action == 'coverage' and (not args.file or not args.run):
         parser.error('coverage requires --run <original edition folder> --file <coverage manifest>')
-    if args.draft and args.action != 'next':
-        parser.error('--draft is for next')
+    if args.draft and args.action not in ('next', 'briefing'):
+        parser.error('--draft is for next or briefing')
     if args.offline and (args.action not in ('build', 'centers', 'permits') or args.publish):
         parser.error('--offline is for local builds and cached center or permit reviews')
     if args.action == 'rollback' and (not args.publish or not re.fullmatch('[0-9a-f]{64}', args.edition or '')):
@@ -91,11 +91,15 @@ def main():
     base = ROOT / 'data/office_directory'
     run = args.run
     if not run and args.action in ('apply', 'next', 'enrich', 'build', 'sample', 'score',
-                                   'benchmark', 'map', 'handoff', 'centers', 'website', 'registry', 'permits'):
+                                   'benchmark', 'map', 'handoff', 'centers', 'website', 'registry', 'permits', 'briefing'):
         prepared = sorted(p.parent for p in base.glob('????-??-??/edition.json'))
         if prepared:
             run = prepared[-1]
     out = (run or base / today.isoformat()).expanduser().resolve()
+    if args.action == 'briefing':
+        from .briefings import write
+        write(out, args.file.expanduser() if args.file else None, args.draft.expanduser() if args.draft else None)
+        return
     if args.action == 'next':
         if args.notes:
             notes.show(out, today, args.notes, args.limit, args.zip, args.id,

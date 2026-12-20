@@ -127,6 +127,10 @@ Open the original page. Check its scope. Complete the selected drafts with `scop
 
 Use [postal-history.json](postal-history.json) only for an individually reviewed change to the delivery ZIP of the same office. Keep the source evidence in [reviews.jsonl](reviews.jsonl). Record the ID, current `notes.binding`, review date, current `zip`, `previousZip`, public postal reference and reason. A year after review, after a contact change or if a different mapped office uses the former contact, the exception stops applying. The older code can recover current directory references with their original dates and menu links from an otherwise matching site. Current postal matches take precedence for the same product. These exceptions leave admission, grades, pins, team evidence and the independent benchmark unchanged. Check map positions and any loss of profile fields separately.
 
+## Review a job briefing privately
+
+Run `./directory/run briefing --run "$RUN"` to make a portable, offline [job review](briefing/README.md). Paste a dated report, compare it with the office evidence and save a personal history file. The importer keeps private observations and application decisions outside the published directory. No background service or internet access is required.
+
 ## Review community clinics and employer evidence
 
 `./directory/run centers --run "$RUN"` retrieves the [HRSA active service-site layer](https://gisportal.hrsa.gov/server/rest/services/HealthCareFacilities/PrimaryHealthCareFacilities_FS/MapServer/0) for Illinois. Use `--offline` to replay a downloaded file. It writes a private `centers.csv` and a summary with verified links in `center-proof.json`. Requests exclude administrative names, emails and telephone numbers. Each record has a BPS site number. The same building can have separate medical and dental suites or more than one program record.
