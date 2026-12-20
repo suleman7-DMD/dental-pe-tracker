@@ -16,7 +16,7 @@ from .sources import ROOT, load
 def cli():
     parser = argparse.ArgumentParser(prog='./directory/run', description=__doc__)
     parser.add_argument('action', choices=['refresh', 'build', 'enrich', 'map', 'import', 'check', 'status', 'rollback',
-                                          'benchmark', 'sample', 'score', 'next', 'apply', 'handoff',
+                                          'benchmark', 'coverage', 'sample', 'score', 'next', 'apply', 'handoff',
                                           'centers', 'website', 'registry', 'test'],
                         help='refresh downloads and resolves. build uses this run’s cache. status reads the live edition.')
     parser.add_argument('--run', type=Path, help='Resume or inspect a run folder. For score, a run or frozen audit folder.')
@@ -36,7 +36,7 @@ def cli():
                        help='Use the profile workflow instead of changing office identities (next or apply).')
     parser.add_argument('--id', help='Look up one research item with next.')
     parser.add_argument('--size', type=int, default=audit.SAMPLE_N, help='Number of listings to randomly sample.')
-    parser.add_argument('--file', type=Path, help='JSON Lines decisions, or a matching expanded NPPES extract for registry.')
+    parser.add_argument('--file', type=Path, help='JSON Lines decisions, coverage manifest or matching expanded NPPES extract.')
     parser.add_argument('--draft', type=Path, help='Write incomplete decisions for the selected items to a new private file.')
     parser.add_argument('--preview', action='store_true', help='Validate a review batch without saving or publishing.')
     args = parser.parse_args()
@@ -52,6 +52,8 @@ def cli():
         parser.error('--preview is for local decision validation only')
     if args.action == 'apply' and not args.file:
         parser.error('apply requires --file')
+    if args.action == 'coverage' and (not args.file or not args.run):
+        parser.error('coverage requires --run <original edition folder> --file <coverage manifest>')
     if args.draft and args.action != 'next':
         parser.error('--draft is for next')
     if args.offline and (args.action not in ('build', 'centers') or args.publish):
@@ -109,6 +111,10 @@ def main():
     if args.action == 'benchmark':
         from .benchmark import evaluate
         evaluate(out)
+        return
+    if args.action == 'coverage':
+        from .coverage import compare
+        compare(out, args.file.expanduser())
         return
     if args.action == 'handoff':
         from .handoff import write
