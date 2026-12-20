@@ -6,7 +6,16 @@
 
 You have broad creative control. Revisit the geography, thresholds, sources, matching rules, queue ordering, tools and even architecture when the evidence warrants it. They are starting hypotheses. Try alternatives on copies, compare who enters and leaves, and inspect hard cases for false inclusions and exclusions. Keep enough history to revisit a decision. Favor actual usable contacts over any target count.
 
-## Where this run ended
+## Latest data handoff · 20 December 2026, 18:49 UTC
+
+The live edition was `47e5d0e68f9cc3fc2d80d85fde3ed252e5ea567cb13fd2ab264c1373bf857a23`. [Readback](quality/2026-12-20-followup/consolidation-readback.json) matched 3,160 watched locations plus 62 optional contacts. See passes 22–23 in the [follow-up log](quality/2026-12-20-followup/README.md) for the actual changes, checks and evidence. The 5,412 watched observations cover 1,951 contacts, leaving 1,209 without a note. Evidence gaps, contact cautions and the separate omission study are different measures.
+
+1. Read the current revision and use the matching run. Check the website and regenerate the handoff with the commands in the [operator guide](README.md). Continue in the tracker only. Keep existing office IDs, exceptions and job bindings intact. Never stage raw research, personal material or a working cache.
+2. Start with the private intake queue on the original machine and the 98 live cautions. Confirm appointments at the held Lincoln Avenue, Hickory Hills and South Holland contacts before reinstatement. Lockport has an explicit consolidation notice. Keep its two destinations separate. Review the dental tenant at Fox Valley, the Lincolnwood contact, 7851 Ogden and the two Magic Smiles phone lines. A leasing ad or another location on a group website cannot establish a closure.
+3. Check any new contact against the [journal](reviews.jsonl) and recheck branch-specific notes after address, name or domain changes. Restore excluded sites only after a clean recheck. Preserve the historical reasons in the release record. The remaining equipment proposals are unapproved. A registration count gives no workload or chair count.
+4. Re-run tests, compare the edition against the live predecessor, and separately verify status, both website scopes, notes and links after publication. The [aggregate check](quality/2026-12-20-followup/consolidation-checks.json) is reproducible with the command in the follow-up log. The initial data, earlier audit and coverage study below are historical.
+
+## Where the original run ended
 
 - [Live directory](https://dental-pe-nextjs.vercel.app/) · [Map](https://dental-pe-nextjs.vercel.app/map) · [About this release](quality/2026-12-20/release.json). The 2026-12-20 UTC edition is `d3ac15b539fb1a14492548a8db965b975e65deafc0d884398d4436a26746541d`. The frontend was deployed at `df2c544`. Check the current revision before working. Local Chicago time was still December 19 during publication.
 - 3,167 main offices had phones and map points, 2,442 had websites. Evidence grades were 2,402 office website, 509 reviewed and 256 matching records. 240 of 269 watched ZIPs contained a published office. The optional six ZIPs added 62 offices for 3,229 total. Six nearby codes are outside the original denominator.

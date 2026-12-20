@@ -30,6 +30,11 @@ BAD = re.compile(r'\b(?:domain (?:name )?(?:is )?for sale|buy this domain|domain
                  r'site suspended|account has been suspended|website is no longer available)\b', re.I)
 WATCH_AD = re.compile(r'\b(?:replica[s]?[ /_-]+(?:watch(?:es)?|rolex|panerai|bentley|cartier|patek|hublot)'
                       r'|(?:rolex|panerai|watch(?:es)?)[ /_-]+replicas?)\b', re.I)
+DRUG_AD = re.compile(r'\b(?:(?:buy|order|cheap|discount|generic)[ /_+-]+'
+                     r'(?:viagra|cialis|kamagra|tadalafil|sildenafil)|'
+                     r'(?:viagra|cialis|kamagra|tadalafil|sildenafil)[ /_+-]+'
+                     r'(?:online|cheap|for[ -]sale|without[ -]prescription))\b', re.I)
+DRUG_TERMS = re.compile(r'\b(?:viagra|cialis|kamagra|tadalafil|sildenafil)\b', re.I)
 # Previously collected summaries omit most page text. Keep manually reviewed
 # paths out of old caches and off the site until a clean recheck is recorded.
 WITHHELD = frozenset((host, path.rstrip('/').casefold())
@@ -41,7 +46,8 @@ def withheld(url):
     if not url:
         return False
     parsed = urlsplit(url)
-    return ((parsed.hostname or '').removeprefix('www.'), parsed.path.rstrip('/').casefold()) in WITHHELD
+    host = (parsed.hostname or '').removeprefix('www.')
+    return (host, '*') in WITHHELD or (host, parsed.path.rstrip('/').casefold()) in WITHHELD
 
 
 DENTAL = re.compile(r'\b(?:dent(?:al|ist|ists|istry)|dds|dmd|oral health|teeth|tooth)\b', re.I)
@@ -219,7 +225,7 @@ def summarize(html, url, *, extract=None):
     unrelated = False
     for a in soup.select('a[href]'):
         link = a.get('href', '')
-        if WATCH_AD.search(link):
+        if WATCH_AD.search(link) or DRUG_AD.search(link):
             unrelated = True
         if link.lower().startswith('tel:'):
             phones.append(link[4:])
@@ -249,7 +255,9 @@ def summarize(html, url, *, extract=None):
                   visits_ended=stopped,
                   dental=bool(DENTAL.search(text)), changes=changes[:5], gp=sorted(
                   {m.group().lower() for m in GP.finditer(text)})[:8], change=bool(changes),
-                  blocked=bool(unrelated or WATCH_AD.search(text) or BAD.search(title + ' ' + text[:1600])),
+                  blocked=bool(unrelated or WATCH_AD.search(text) or DRUG_AD.search(text)
+                               or len(set(DRUG_TERMS.findall(text.lower()))) >= 3
+                               or BAD.search(title + ' ' + text[:1600])),
                   phones=matches[:50],
                   zips=sorted(set(ZIP.findall(text)))[:90])
     # Bounded contact fragments for local matching, never sent to the app.

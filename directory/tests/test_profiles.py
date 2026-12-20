@@ -213,6 +213,21 @@ class NotesTest(TestCase):
 
 
 class WebsiteTests(TestCase):
+    def test_unrelated_pharmacy_links_and_late_promotions_block_extraction(self):
+        for fragment in ('Buy tadalafil', 'Cialis for sale', 'Viagra, Cialis and Kamagra',
+                         '<a href="/offers/sildenafil-online/">Offer</a>'):
+            with self.subTest(fragment=fragment):
+                result = page('Dental office in Chicago. ' * 100 + fragment)
+                self.assertTrue(result['blocked'])
+                self.assertNotIn('topics', result)
+        self.assertFalse(page('Tell your dentist about all medications including tadalafil.')['blocked'])
+
+    def test_entire_withheld_domain_including_unseen_paths(self):
+        with patch.object(sites, 'WITHHELD', {('example.org', '*')}):
+            for url in ('https://www.example.org', 'https://example.org/new/page?test=1'):
+                self.assertTrue(sites.withheld(url))
+            self.assertFalse(sites.withheld('https://notexample.org/new/page'))
+
     def test_unrelated_ad_after_contact_does_not_generate_an_office_profile(self):
         for fragment in ('Replica watches for sale', 'Swiss watch replica',
                          '<a href="/offers/fake-rolex-replica.html">Click here</a>'):
