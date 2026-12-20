@@ -13,7 +13,7 @@ from .evidence import Evidence, current
 from .geo import in_region
 from .identity import phone, same_building, site
 from .resolve import Resolver, city_name, independent_neighbors, separate_booking_pages
-from .sites import CHECKS, checked_files, normalize, public_url
+from .sites import CHECKS, checked_files, normalize, public_url, withheld
 from .sources import MARKET_SIZE, NEARBY, digest, dump, lines, load
 
 SCHEMA = 1
@@ -96,6 +96,17 @@ def compact_review(res):
     return sorted(rows, key=lambda r: (research.BUCKETS.index(r['bucket']), -len(r['signals']), r['zip'], r['id']))
 
 
+def check_office_links(rows):
+    """Block reintroduction through existing manual citations as well as automatic resources."""
+    for row in rows:
+        profile = row.get('profile', {})
+        urls = (row.get('website'), *row.get('links', []), profile.get('roster', {}).get('link'),
+                *profile.get('resources', {}).get('links', {}).values(),
+                *(item.get('link') for item in profile.get('notes', [])))
+        if any(withheld(url) for url in urls):
+            raise ValueError('Replace withheld office link before publication for ' + row['id'])
+
+
 def build_bundle(res, rows, checks, source_stats, *, write=False, observations=None):
     e = res.e
     hosts = profiles.web_sources(e)
@@ -135,6 +146,7 @@ def validate(bundle, publish=False):
     if market != bundle['market'] or any(bool(z.get('nearby')) != (z['zip'] in NEARBY) for z in bundle['zips']):
         raise ValueError('Incorrect watched market or nearby ZIP classification')
     if publish:
+        check_office_links(rows)
         if not current(bundle['asOf'], dt.datetime.now(dt.timezone.utc).date(), 7):
             raise ValueError('Stale release')
         if not (market['watched'] == MARKET_SIZE and NEARBY.keys() <= zips and market['total'] >= 1800

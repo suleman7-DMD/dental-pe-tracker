@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 from scrapers.office_census_address import ALIASES, DIRECTIONALS, SUFFIXES
 from .identity import GP_NETWORK, GP_TAXONOMY, compact, compatible, phone, same_building, site, unit_text
-from .sites import domain, normalize, PHONE, SHUT, ZIP
+from .sites import domain, normalize, PHONE, SHUT, ZIP, withheld
 from .sources import lines, load
 
 SPECIALTY = re.compile(
@@ -269,7 +269,7 @@ class Evidence:
                 for p in host['pages']:
                     if p['change'] and 'changes' not in p and p['url'] in rechecked:
                         p = rechecked[p['url']]
-                    if p['blocked'] or not p['dental'] or domain(p['url']) != host['host']:
+                    if p['blocked'] or not p['dental'] or domain(p['url']) != host['host'] or withheld(p['url']):
                         continue
                     if p['url'] not in freshest or host['fetched'] > freshest[p['url']][0]:
                         freshest[p['url']] = (host['fetched'], p)

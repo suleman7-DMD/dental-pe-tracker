@@ -28,6 +28,22 @@ CONTACT = re.compile(r'contact|locations?|office[-_/ ](?:hours|info)|directions|
 BAD = re.compile(r'\b(?:domain (?:name )?(?:is )?for sale|buy this domain|domain (?:is )?parked|casino|'
                  r'viagra|gambling|sports betting|access denied|verify you are human|just a moment\.\.\.|'
                  r'site suspended|account has been suspended|website is no longer available)\b', re.I)
+WATCH_AD = re.compile(r'\b(?:replica[s]?[ /_-]+(?:watch(?:es)?|rolex|panerai|bentley|cartier|patek|hublot)'
+                      r'|(?:rolex|panerai|watch(?:es)?)[ /_-]+replicas?)\b', re.I)
+# Previously collected summaries omit most page text. Keep manually reviewed
+# paths out of old caches and off the site until a clean recheck is recorded.
+WITHHELD = frozenset((host, path.rstrip('/').casefold())
+                     for entry in load(ROOT / 'directory/withheld-pages.json')
+                     for host, paths in entry['pages'].items() for path in paths)
+
+
+def withheld(url):
+    if not url:
+        return False
+    parsed = urlsplit(url)
+    return ((parsed.hostname or '').removeprefix('www.'), parsed.path.rstrip('/').casefold()) in WITHHELD
+
+
 DENTAL = re.compile(r'\b(?:dent(?:al|ist|ists|istry)|dds|dmd|oral health|teeth|tooth)\b', re.I)
 GP = re.compile(r'\b(?:general (?:dentistry|dentist|dental)|family (?:dentistry|dentist|dental)|'
                 r'(?:teeth|dental|routine|preventive) cleanings?|(?:routine|dental) exams?|'
@@ -200,8 +216,11 @@ def summarize(html, url, *, extract=None):
                     data.append(graph)
     links = []
     phones = []
+    unrelated = False
     for a in soup.select('a[href]'):
         link = a.get('href', '')
+        if WATCH_AD.search(link):
+            unrelated = True
         if link.lower().startswith('tel:'):
             phones.append(link[4:])
         if CONTACT.search(link + ' ' + a.get_text(' ', strip=True)) or BRANCH.search(link):
@@ -230,7 +249,8 @@ def summarize(html, url, *, extract=None):
                   visits_ended=stopped,
                   dental=bool(DENTAL.search(text)), changes=changes[:5], gp=sorted(
                   {m.group().lower() for m in GP.finditer(text)})[:8], change=bool(changes),
-                  blocked=bool(BAD.search(title + ' ' + text[:1600])), phones=matches[:50],
+                  blocked=bool(unrelated or WATCH_AD.search(text) or BAD.search(title + ' ' + text[:1600])),
+                  phones=matches[:50],
                   zips=sorted(set(ZIP.findall(text)))[:90])
     # Bounded contact fragments for local matching, never sent to the app.
     spans = sorted([m.span() for m in ZIP.finditer(text)] + [m.span() for m in PHONE.finditer(text)])

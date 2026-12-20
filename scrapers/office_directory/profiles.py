@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from . import children, exchange, notes, rosters, site_features
 from .evidence import contact_matches, current, relevant_notice
 from .identity import compact, compatible, phone, site
-from .sites import domain, public_url
+from .sites import domain, public_url, withheld
 from .sources import NETWORKS, ROOT, digest, emit, lines, load
 
 PLANS = {
@@ -216,7 +216,7 @@ def context(row, source, siblings):
         return [], {}, []
     a, n = site(row), phone(row['phone'])
     eligible = [p for p in source['pages'] if p.get('dental') and not p.get('blocked') and public_url(p['url'])
-                and domain(p['url']) == domain(row['website']) and not relevant_notice(p, a)]
+                and not withheld(p['url']) and domain(p['url']) == domain(row['website']) and not relevant_notice(p, a)]
     if not eligible:
         return [], {}, []
     pages = {canonical(p['url']): p for p in eligible}

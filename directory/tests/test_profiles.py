@@ -213,6 +213,36 @@ class NotesTest(TestCase):
 
 
 class WebsiteTests(TestCase):
+    def test_unrelated_ad_after_contact_does_not_generate_an_office_profile(self):
+        for fragment in ('Replica watches for sale', 'Swiss watch replica',
+                         '<a href="/offers/fake-rolex-replica.html">Click here</a>'):
+            with self.subTest(fragment=fragment):
+                result = page('Dentist in Chicago. ' * 120 + fragment)
+                self.assertTrue(result['blocked'])
+                self.assertNotIn('topics', result)
+        self.assertFalse(page('Watch our video on dental replicas and crowns.')['blocked'])
+
+    def test_cached_page_exclusion_is_path_specific_and_checked_before_publish(self):
+        from scrapers.office_directory.release import check_office_links
+        url = HOME + 'team/'
+        old = page('<h1>Dr. Jane Doe</h1>', url=url)
+        contact = page('100 E Lake St, Ste 102, Chicago 60601 312-555-0123 <a href="/team/">Team</a>')
+        host = dict(host='example.org', pages=[contact, old])
+        with patch.object(sites, 'WITHHELD', {('example.org', '/team')}):
+            self.assertTrue(sites.withheld('https://www.example.org/TEAM?view=1#staff'))
+            self.assertFalse(sites.withheld(HOME + 'team/other'))
+            self.assertFalse(sites.withheld('https://other.example.org/team/'))
+            self.assertTrue(sites.public_url(url))  # Historical journal entries still parse.
+            _, links, eligible = profiles.context(office(), host, 1)
+            self.assertEqual(eligible, [contact])
+            self.assertNotIn('team', links)
+            check_office_links([office()])
+            for fields in (dict(website=url), dict(links=[url]),
+                           dict(profile=dict(resources=dict(links=dict(team=url)))),
+                           dict(profile=dict(notes=[note(link=url)])), dict(profile=dict(roster=dict(link=url)))):
+                with self.assertRaisesRegex(ValueError, 'demo-101'):
+                    check_office_links([office(**fields)])
+
     def test_clean_sections_and_same_domain(self):
         data = page('<form>We accept PPO insurance.</form><section class="patient-reviews">Se habla español</section>'
                     '<blockquote>Our dental membership plan</blockquote><h1>Meet Dr. Jane Doe</h1>'

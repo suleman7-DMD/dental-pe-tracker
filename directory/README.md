@@ -145,6 +145,12 @@ Use `dentist_owned_group` with `affiliation` and `multi_site` when both the offi
 
 Read the body of every job posting. A closed role or rolling waiting list can supply a careers link. Distinguish the date checked from the date posted. A specific role can cover multiple offices. Link each, then count the ad once using its primary source ID. Prefer direct listings. The tracker accepts one exact public Indeed identifier at `https://www.indeed.com/viewjob?jk=<16 lowercase hexadecimal characters>` for evidence and history. The public projection filtered these links on Dec 20. Use the employer’s query-free job board for the live citation and keep the direct link in the research file. Strip tracking parameters and never publish an application session.
 
+### Review individual website links
+
+If a page mixes practice information with unrelated commercial links, verify an alternate page on the same site against the street, suite and patient phone. Record the dated reason and affected paths in [withheld-pages.json](withheld-pages.json). Use the hostname without `www.` and a leading slash on each path. A slash by itself affects only the home page. The filter ignores case, trailing slashes, queries and anchors. It excludes matching pages from cached contact and profile evidence while retaining historical decisions. The publication check also catches stale manual links on offices, rosters, resources and notes.
+
+Review contact changes and any newly missing profile evidence in the preview. Never use a page exclusion as proof of closure. Restore a path only after rechecking the content and refreshing the corresponding stored evidence. Record that recheck with the new edition.
+
 ## Compare and publish
 
 Before publishing, inspect `changes.csv`, `coverage.csv`, `offices.csv`, `review.csv`, `provider_review.csv`, `geocode_conflicts.json` and `run.json`. The changes report focuses on contact fields, grade and geometry. The companion `profile-changes.csv` separates new, changed and lost observations by topic and flags a changed binding as `rebound`. It also catches coverage losses in roster, resource and plan records. Recheck notes that disappeared after a changed contact. Review omissions from sources that failed or returned fewer records. Keep copies of prior comparisons if needed, as another build can replace them.
