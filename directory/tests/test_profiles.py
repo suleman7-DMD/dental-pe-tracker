@@ -44,6 +44,58 @@ def labels(*args, **kwargs):
     return {k for item in summaries(*args, **kwargs) for k in item['tags']}
 
 
+class PostalHistoryTest(TestCase):
+    def setUp(self):
+        self.entry = dict(id='demo-101', date=DAY, zip='60601', previousZip='60602',
+                          bind=notes.binding(office()), link=HOME, note='Reviewed postal change.')
+
+    def test_binds_office_and_expires(self):
+        def check(row, day=TODAY):
+            return profiles.previous_zips([dict(row, rule='manual')], day, [self.entry])
+        self.assertEqual(check(office()), {'demo-101': '60602'})
+        self.assertFalse(profiles.previous_zips([office()], TODAY, [self.entry]))
+        for change in [dict(address='100 E Lake St, Ste 202'), dict(phone='3125550124'),
+                       dict(zip='60603'), dict(name='New Dental'), dict(website=None)]:
+            self.assertFalse(check(office(**change)))
+        self.assertFalse(check(office(), TODAY + dt.timedelta(days=366)))
+
+    def test_suppressed_if_former_contact_has_another_active_office(self):
+        rows = [office(rule='manual'), office(id='demo-102', zip='60602')]
+        self.assertFalse(profiles.previous_zips(rows, TODAY, [self.entry]))
+        for change in (dict(previousZip='60601'), dict(link='file:///tmp/foo'), dict(bind='')):
+            with self.assertRaises(ValueError):
+                profiles.previous_zips(rows, TODAY, [{**self.entry, **change}])
+        with self.assertRaises(ValueError):
+            profiles.previous_zips(rows, TODAY, [self.entry] * 2)
+
+    def test_preserves_current_plan_and_requires_older_branch_phone(self):
+        catalog = {key: {'product': value} for key, value in
+                   [('ppo', 'one'), ('old', 'one'), ('other', 'two')]}
+        prior = [dict(ref='old', page=20), dict(ref='other', page=42)]
+        e = SimpleNamespace(proof=lambda addr, number: {})
+        menu = {'payment': HOME + 'payment'}
+        with patch.object(profiles, 'listings', return_value=prior) as match, \
+                patch.object(profiles, 'context') as context:
+            for tel, expected in [('312-555-0123', menu), ('312-555-0154', {})]:
+                context.return_value = [], menu, [page('General dentistry 100 E Lake St, Ste 102 '
+                                                       'Chicago IL 60602 ' + tel)]
+                result, paths = profiles.with_postal_history(office(), '60602', e, catalog, {}, 1,
+                                                             [dict(ref='ppo', page=5)], {})
+                self.assertEqual(paths, expected)
+                self.assertEqual(match.call_args.args[1], site(office(zip='60602')))
+                self.assertEqual(match.call_args.args[2], NUMBER)
+                self.assertEqual(result, [dict(ref='ppo', page=5), dict(ref='other', page=42)])
+
+    def test_restored_feed_includes_its_own_evidence_date(self):
+        row = office(rule='manual')
+        catalog = {'bcbsil': dict(product='bcbsil', kind='network', date='2026-12-12')}
+        e = SimpleNamespace(proof=lambda *_: {'gp': {'bcbsil': {'1'}}}, tied=lambda *_: [])
+        result, _ = profiles.with_postal_history(row, '60602', e, catalog, None, 1, [], {})
+        row['profile'] = {'listings': result}
+        self.assertEqual(row['sources'], {'site': DAY, 'bcbsil': '2026-12-12'})
+        profiles.validate(row, catalog, TODAY)
+
+
 class NotesTest(TestCase):
     def test_location_cautions_require_an_individually_reviewed_office(self):
         fact = notes.public(note(kind='contact', tags=['confirm_suite'], text='Ask about the suite.'))

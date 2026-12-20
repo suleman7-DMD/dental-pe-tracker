@@ -22,6 +22,13 @@ def resolve(target, cards=(), **geo):
 
 
 class CountyPointsTest(TestCase):
+    def test_crestwood_corrected_zip_keeps_only_reviewed_direction_variant(self):
+        census = {'60418|13442|cicero ave': dict(source='census_range', lat=41.648, lon=-87.738)}
+        self.assertEqual(resolve(office('13442 S Cicero Ave', '60418'), census=census),
+                         dict(source='map_variant', lat=41.648, lon=-87.738))
+        for other in ('13442 N Cicero Ave', '13440 S Cicero Ave', '13442 S Cicero Ct'):
+            self.assertFalse(resolve(office(other, '60418'), census=census))
+
     def test_changed_street_wrong_house_wrong_zip_and_bad_coordinates(self):
         targets = index_targets([office()])
         self.assertEqual(resolve_points(targets, {'lake_county': [

@@ -24,6 +24,9 @@ MAP_VARIANTS = {
     '60108|201|e army trl rd': ('60139', '201 E Army Trail Rd', 'Glendale Heights'),
     '60137|279|roosevelt rd': ('60189', '279 Roosevelt Rd', 'Wheaton'),
     '60187|416|e roosevelt rd': ('60189', '416 E Roosevelt Rd', 'Wheaton'),
+    # USPS reassigned Crestwood to 60418. Census files this specific block
+    # without the S that the practice and village use on their websites.
+    '60418|13442|s cicero ave': ('60418', '13442 Cicero Ave', 'Crestwood'),
     '60445|13442|s cicero ave': ('60418', '13442 Cicero Ave', 'Crestwood'),
     '60445|4753|w 138th st': ('60418', '4753 138th St', 'Crestwood'),
     '60445|4839|cal sag rd': ('60418', '4839 Cal Sag Rd', 'Crestwood'),

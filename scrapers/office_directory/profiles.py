@@ -8,9 +8,9 @@ from urllib.parse import urlsplit
 
 from . import children, exchange, notes, rosters, site_features
 from .evidence import contact_matches, current, relevant_notice
-from .identity import compact, phone, site
+from .identity import compact, compatible, phone, site
 from .sites import domain, public_url
-from .sources import NETWORKS, digest, emit, lines, load
+from .sources import NETWORKS, ROOT, digest, emit, lines, load
 
 PLANS = {
     **{k: (name, 'exchange') for k, name in exchange.LABEL.items()},
@@ -29,6 +29,7 @@ PLANS = {
     'ikn_molina': ('Molina Healthcare', 'children'),
 }
 MENU = {'payment', 'team', 'jobs', 'plan'}
+POSTAL_HISTORY = ROOT / 'directory/postal-history.json'
 FEEDS = ('bcbsil', 'dominion')
 PRODUCT_HOSTS = {'humana_dual': 'assets.humana.com', 'humana_horizons': 'assets.humana.com',
                  'healthspring_hmo': 'healthspring.com', 'healthspring_ppo': 'healthspring.com',
@@ -128,6 +129,56 @@ def listings(e, addr, number, proof, catalog):
     return [chosen[k] for k in sorted(chosen)]
 
 
+def previous_zips(rows, as_of, history):
+    """Recover navigation and listing leads for reviewed postal changes only.
+
+    Keep previous ZIPs out of identity resolution, confidence, staffing and the
+    independent benchmark. A new name or unit requires a fresh review.
+    """
+    offices = {r['id']: r for r in rows}
+    result, seen = {}, set()
+    for item in history:
+        key, old, new = item['id'], item['previousZip'], item['zip']
+        if (key in seen or not re.fullmatch(r'[a-f0-9]{24}', item['bind'])
+                or old == new or not all(re.fullmatch(r'[0-9]{5}', z) for z in (old, new))
+                or not public_url(item['link']) or not item['note'].strip()
+                or not notes.valid_date(item['date'], as_of)):
+            raise ValueError('Invalid postal review for ' + key)
+        seen.add(key)
+        row = offices.get(key)
+        if (not row or row.get('rule') != 'manual' or row['zip'] != new or notes.binding(row) != item['bind']
+                or not current(item['date'], as_of, 365)):
+            continue
+        prior = site(dict(row, zip=old))
+        if any(r['zip'] == old and phone(r['phone']) == phone(row['phone'])
+               and compatible(prior, site(r), matched_phone=True) for r in rows):
+            continue
+        result[key] = old
+    return result
+
+
+def with_postal_history(row, previous, e, catalog, source, siblings, matches, paths):
+    """Use the original phone and unit predicates. A current product wins a tie."""
+    prior = dict(row, zip=previous)
+    addr, number = site(prior), phone(prior['phone'])
+    found = listings(e, addr, number, e.proof(addr, number), catalog)
+    products = {catalog[m['ref']]['product'] for m in matches}
+    combined = list(matches)
+    for match in found:
+        key = match['ref']
+        if catalog[key]['product'] in products:
+            continue
+        if key in FEEDS:
+            # Include the feed date for this additional directory reference.
+            # This runs only on already admitted, manually reviewed offices.
+            row['sources'].setdefault(key, catalog[key]['date'])
+        combined.append(match)
+    _, menus, pages = context(prior, source, siblings)
+    if menus and any(contact_matches(addr, number, p) for p in pages):
+        paths = {**menus, **paths}
+    return sorted(combined, key=lambda m: catalog[m['ref']]['product']), paths
+
+
 def listed_dentists(e, proof):
     """Count people, not plan entries. Require a general dentist at this contact in both
     NPPES and a current plan, with a positive Illinois license match. No headcount claim.
@@ -204,6 +255,7 @@ def context(row, source, siblings):
 
 def enrich(e, rows, write=False, observations=None, hosts=None):
     catalog = directory_sources(e)
+    previous = previous_zips(rows, e.as_of, load(POSTAL_HISTORY))
     if hosts is None:
         hosts = web_sources(e)
     screen = optional(e.out, 'rosters', e.as_of)
@@ -219,17 +271,21 @@ def enrich(e, rows, write=False, observations=None, hosts=None):
         a, n = site(r), phone(r['phone'])
         proof = e.proof(a, n)
         profile = {}
-        if matches := listings(e, a, n, proof, catalog):
-            profile['listings'] = matches
+        matches = listings(e, a, n, proof, catalog)
         if people := listed_dentists(e, proof):
             profile['dentists'] = people
         host = domain(r['website']) if r.get('website') else None
         source = hosts.get(host)
         local, paths, pages = context(r, source, siblings[host])
-        if paths:
-            profile['resources'] = dict(date=source['fetched'][:10], links=paths)
         if pages and (people := rosters.choose(local, pages, paths, counts, source['fetched'][:10])):
             profile['roster'] = people
+        if r['id'] in previous:
+            matches, paths = with_postal_history(r, previous[r['id']], e, catalog, source,
+                                                 siblings[host], matches, paths)
+        if matches:
+            profile['listings'] = matches
+        if paths:
+            profile['resources'] = dict(date=source['fetched'][:10], links=paths)
         facts = notes.active(r, index, e.as_of)
         if local:
             # Keep edits and withdrawals authoritative. An expired note goes
