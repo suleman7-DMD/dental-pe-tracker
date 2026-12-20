@@ -11,7 +11,7 @@ from .decisions import IDENTIFIER, fingerprint, require_text
 from .evidence import current
 from .identity import compact, phone, site
 from .sites import PERMIT_PREFIX, domain, public_url
-from .sources import ROOT, digest, emit, lines, load
+from .sources import FACILITIES, ROOT, digest, emit, lines, load
 
 JOURNAL = ROOT / 'directory/notes.jsonl'
 # Only practiced, sourceable observations. No inferred revenue, patient mix, ownership tiers or ratings.
@@ -32,7 +32,7 @@ TAGS = {
     'language': {'spanish', 'polish', 'arabic', 'russian', 'chinese', 'korean', 'multilingual', 'language'},
     'hours': {'saturday', 'sunday', 'evening', 'weekend', 'hours'},
     'care': {'walk_ins', 'emergency', 'new_patients', 'special_needs', 'care'},
-    'technology': {'in_house_lab', 'same_day', 'cerec', 'cbct', 'itero', 'digital'},
+    'technology': {'in_house_lab', 'same_day', 'cerec', 'cbct', 'itero', 'digital', 'equipment'},
 }
 TOPICS = {'payment': ('payments', 'plans', 'public'), 'access': ('club', 'public'), 'team': ('team',),
           'history': ('history',), 'work': ('careers',), 'language': ('language',), 'hours': ('hours',),
@@ -54,7 +54,7 @@ REQUIRES = {
     'dentist_owned_group': {'affiliation', 'multi_site'},
     'fqhc_look_alike': {'fqhc'}, 'fqhc': {'community_clinic'},
 }
-OFFICE_ONLY = {'owner_associate', 'dentist_role', 'operatories', 'workload', 'fqhc', 'dentist_owned_group'}
+OFFICE_ONLY = {'owner_associate', 'dentist_role', 'operatories', 'workload', 'fqhc', 'dentist_owned_group', 'equipment'}
 SITE_ID = re.compile(r'\bBPS-(?:H80|LAL)-[0-9]{6}\b')
 
 
@@ -95,6 +95,9 @@ def check_public(fact, today):
     if fact['link'].startswith(PERMIT_PREFIX) != (kind == 'facility') or (
             kind == 'facility' and fact['scope'] != 'office'):
         raise ValueError('Permit notes are site-specific and must cite the city record')
+    if 'equipment' in tags and (tags != ['equipment'] or not re.fullmatch(
+            re.escape(FACILITIES) + r'Facility\?facilityId=[0-9]{7}', fact['link'])):
+        raise ValueError('Equipment summaries require the exact Illinois facility reference')
     text = fact['text']
     if (not require_text(text, 360) or text != text.strip() or re.search(
             r'https?://|www\.|[\w+-]@[\w.-]+\.|<[^>]+>|\b(?:medicaid mill|payer mix|patient mix|'
@@ -131,6 +134,8 @@ def latest(history, today):
                 if row.keys() - BASE - PUBLIC:
                     raise ValueError('Unexpected fields')
                 check_public(public(row), today)
+                if 'equipment' in row['tags']:
+                    raise ValueError('Use the verified equipment file for equipment counts')
             notes[key] = row
         except ValueError as exc:
             raise ValueError(f'Note line {i}: {exc}') from exc

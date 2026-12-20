@@ -6,7 +6,7 @@ import datetime as dt
 import re
 from urllib.parse import urlsplit
 
-from . import children, exchange, notes, rosters, site_features
+from . import children, equipment, exchange, notes, rosters, site_features
 from .evidence import contact_matches, current, relevant_notice
 from .identity import compact, compatible, phone, site
 from .sites import domain, public_url, withheld
@@ -265,6 +265,8 @@ def enrich(e, rows, write=False, observations=None, hosts=None):
         counts = {item['key']: item['count'] for item in lines(e.out / 'rosters.jsonl')}
     journal = observations or notes.JOURNAL
     index = notes.latest(lines(journal), e.as_of) if journal.is_file() else {}
+    devices = equipment.index(lines(equipment.LEDGER), bound=True) if equipment.LEDGER.is_file() else {}
+    matching = equipment.Matching(rows, e.all_facilities, e.as_of) if devices and hasattr(e, 'all_facilities') else None
     siblings = Counter(domain(r['website']) for r in rows if r.get('website'))
     packets = []
     for r in rows:
@@ -287,11 +289,15 @@ def enrich(e, rows, write=False, observations=None, hosts=None):
         if paths:
             profile['resources'] = dict(date=source['fetched'][:10], links=paths)
         facts = notes.active(r, index, e.as_of)
+        overrides = {k for k in notes.TAGS if (r['id'], k) in index}
         if local:
             # Keep edits and withdrawals authoritative. An expired note goes
             # back to human review instead of acquiring a fresh check date.
-            overrides = {k for k in notes.TAGS if (r['id'], k) in index}
             facts.extend(site_features.extract(local, source['fetched'][:10], overrides))
+        registration = devices.get(r.get('facility'))
+        if (registration and matching and equipment.eligible(facts, overrides)
+                and not matching.exclude(r, registration)):
+            facts.append(equipment.fact(registration))
         if facts:
             profile['notes'] = facts
         if profile:
@@ -358,6 +364,9 @@ def validate(row, catalog, today):
     seen = set()
     for fact in data.get('notes', []):
         notes.check_public(fact, today)
+        if 'equipment' in fact['tags'] and (fact['link'] != equipment.reference(row.get('facility'))
+                                            or not current(fact['date'], today, equipment.MAX_AGE)):
+            raise ValueError('Stale or mismatched equipment reference ' + row['id'])
         if fact.get('method') and (not row.get('website') or domain(row['website']) != domain(fact['link'])
                                    or fact['kind'] not in site_features.EXTRACTORS or fact['scope'] != 'office'
                                    or not current(fact['date'], today, 45)):

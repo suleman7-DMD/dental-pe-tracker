@@ -7,7 +7,7 @@ import datetime as dt
 import json
 from pathlib import Path
 
-from . import benefits, children, county, exchange, fieldwork, geo, licenses, notes, overture, postal, rosters, sites, sources, store
+from . import benefits, children, county, equipment, exchange, fieldwork, geo, licenses, notes, overture, postal, rosters, sites, sources, store
 from .identity import GP_NETWORK, phone, site
 from .release import build, report, validate
 from .sources import ROOT, digest, dump, load, lines, now
@@ -189,8 +189,7 @@ def inventory(out, bundle, as_of):
                          'job_hunt_verification.json', 'edition.json') or p.name.endswith('_geocodes.json')
               or p.suffix == '.jsonl' or p.name.endswith('.meta.json'))]
     files += [ROOT / 'directory/reviews.jsonl', ROOT / 'directory/map-points.json']
-    if notes.JOURNAL.is_file():
-        files.append(notes.JOURNAL)
+    files.extend(path for path in (notes.JOURNAL, equipment.LEDGER) if path.is_file())
     source_dates = {}
     for family in ['iema', 'nppes', 'idfpr', 'bcbsil', 'dominion', 'leads', 'axle', 'postal',
                    'plans', 'children', 'fieldwork', 'cook', 'county', 'census']:
