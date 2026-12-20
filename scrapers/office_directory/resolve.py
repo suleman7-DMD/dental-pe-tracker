@@ -1,18 +1,19 @@
 """Construct a dated, reversible directory without altering provider, ownership, or check history."""
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import re
 from collections import Counter, defaultdict
 from dataclasses import replace
 from urllib.parse import urlsplit
 
-from .decisions import booking_evidence, latest
+from .decisions import NPI_PAGE, booking_evidence, latest
 from .evidence import (DIRECTORY_DOMAIN, RESTRICTED, SPECIALTY, clean_name, current,
                        legacy_name, related)
 from .geo import (UNIT_VARIANTS, business_anchors, corroborated_pins, meters,
                   representative, reviewed_points, variant_address)
-from .identity import compact, compatible, phone, same_building, site, tel
+from .identity import GP_TAXONOMY, compact, compatible, phone, same_building, site, tel
 from .postal import CITIES
 from .quality import suggested_unit
 from .sites import domain, normalize
@@ -112,18 +113,66 @@ def unresolved_neighbors(row, peers, index, as_of):
     return sorted(pending)
 
 
+def suite_facilities(row):
+    prefix = FACILITIES + 'Facility?facilityId='
+    return {url for url in row.get('links', ()) if isinstance(url, str)
+            and url.startswith(prefix) and url[len(prefix):].isdigit()}
+
+
+def verify_suite_registration(e, proof, review):
+    """Require an exact primary dental registration plus a separate state contact.
+
+    A facility's equipment can be portable or registered in an adjacent suite.
+    Here it corroborates only the building and telephone, never the unit.
+    """
+    a, n, number = site(review), phone(review['phone']), review['suite_npi']
+    if (not current(e.dates.get('nppes'), e.as_of, 120) or number in e.suppressed
+            or number in e.check_scope or number in e.specialists):
+        return False
+    for r in proof['nppes']:
+        if (r['npi'] != number or r['site'] != 'primary' or site(r) != a or phone(r['phone']) != n
+                or r['primary_taxonomy'] not in GP_TAXONOMY | {'261QD0000X'}):
+            continue
+        try:
+            updated = dt.datetime.strptime(r['updated'], '%m/%d/%Y').date()
+        except (KeyError, TypeError, ValueError):
+            continue
+        if current(updated.isoformat(), e.as_of, 730):
+            break
+    else:
+        return False
+    cited = suite_facilities(review)
+    return len(cited) == 2 and sum(
+        1 for r in e.all_facilities
+        if FACILITIES + 'Facility?facilityId=' + r['id'] in cited and r['status'] == 'Open'
+        and r['active'] > 0 and current(r['fetched'], e.as_of, 120)
+        and phone(r['phone']) == n and site(r).building == a.building
+    ) == 1
+
+
 def independent_suite(left, right):
     """Additional evidence required when both contacts explicitly give the same unit."""
+    if (not all(booking_evidence(r) for r in (left, right))
+            or left['sources'].get('review') != right['sources'].get('review')
+            or domain(left['suite_booking']) == domain(right['suite_booking'])):
+        return False
+    common = set(left['links']) & set(right['links'])
+    if 'suite_npi' in left or 'suite_npi' in right:
+        if not all(isinstance(r.get('suite_npi'), str) and r.get('website') and r['grade'] == 'direct'
+                   and r.get('npi') and 'nppes' in r['sources']
+                   and NPI_PAGE + r['suite_npi'] in common for r in (left, right)):
+            return False
+        return (len(suite_facilities(left)) == 2 and suite_facilities(left) == suite_facilities(right)
+                and not ({left['npi'], left['suite_npi'], *left.get('clinicians', ())}
+                         & {right['npi'], right['suite_npi'], *right.get('clinicians', ())}))
     records = set()
     for row in (left, right):
-        if not (booking_evidence(row) and row.get('facility') and
+        if not (row.get('facility') and
                 'iema' in row['sources'] and row['sources'].keys() & {'bcbsil', 'dominion', 'nppes'}):
             return False
         records.add(FACILITIES + 'Facility?facilityId=' + row['facility'])
-    return (len(records) == 2 and records <= set(left['links']) & set(right['links'])
-            and left['sources'].get('review') == right['sources'].get('review')
-            and any(r.get('website') and r['grade'] == 'direct' for r in (left, right))
-            and domain(left['suite_booking']) != domain(right['suite_booking']))
+    return (len(records) == 2 and records <= common
+            and any(r.get('website') and r['grade'] == 'direct' for r in (left, right)))
 
 
 def independent_neighbors(left, right):
@@ -491,7 +540,11 @@ class Resolver:
             row['independent_neighbors'] = review['independent_neighbors']
             if 'suite_booking' in review:
                 # A telephone match with a missing suite is insufficient here.
-                if len(iema) != 1 or site(iema[0]) != a or phone(iema[0]['phone']) != n:
+                if 'suite_npi' in review:
+                    if not verify_suite_registration(self.e, x, review):
+                        raise ValueError('Unverified shared-suite registration for ' + key)
+                    row['suite_npi'] = review['suite_npi']
+                elif len(iema) != 1 or site(iema[0]) != a or phone(iema[0]['phone']) != n:
                     raise ValueError('Expected one exact shared-suite facility match for ' + key)
                 row['suite_booking'] = review['suite_booking']
         conflict, reason = self.collision(a, n, review=row if review else None)
@@ -550,6 +603,7 @@ class Resolver:
                 self.manual[key] = dict(review, independent_neighbors=active)
                 if not any(site(index[k]) == a for k in active):
                     self.manual[key].pop('suite_booking', None)
+                    self.manual[key].pop('suite_npi', None)
             self.publish(key=key, a=a, n=n, name=review['name'], city=review['city'], rule='manual',
                          x=self.e.proof(a, n), reviewed=True, date=review['date'], url=review.get('website'),
                          note=review['note'], prior=legacy.get(key), evidence_urls=review['links'])

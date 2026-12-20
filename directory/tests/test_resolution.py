@@ -4,13 +4,13 @@ from collections import defaultdict
 from types import SimpleNamespace
 from unittest import TestCase
 
-from scrapers.office_directory.decisions import check_neighbors, preserve_review, validate_decision
+from scrapers.office_directory.decisions import NPI_PAGE, check_neighbors, preserve_review, validate_decision
 from scrapers.office_directory.identity import site, phone
 from scrapers.office_directory.notices import withhold
 from scrapers.office_directory.release import SCHEMA, safe_cell, summary, validate
 from scrapers.office_directory.resolve import (
     Resolver, clinical_evidence, current_contact, independent_neighbors, preferred_page, separate_booking_pages,
-    unresolved_neighbors,
+    unresolved_neighbors, verify_suite_registration,
 )
 from scrapers.office_directory.sources import FACILITIES
 from scrapers.office_directory.store import decode, encode
@@ -276,6 +276,62 @@ class SharedSuiteTest(TestCase):
         self.assertNotIn('suite_booking', self.b)
         self.assertNotIn('independent_neighbors', self.b)
         validate(bundle(*kept))
+
+    def cms_pair(self):
+        numbers = ('1234567890', '2345678901')
+        for row, number, host in zip((self.a, self.b), numbers, ('prairie', 'grove')):
+            url = f'https://{host}.org/appointments/'
+            row.pop('facility')
+            row.update(suite_booking=url, website=url, grade='direct', suite_npi=number, npi=number,
+                       sources={'review': DATE, 'nppes': DATE},
+                       links=[url, *self.records, *(NPI_PAGE + n for n in numbers)])
+        self.b['npi'] = '3456789012'
+
+    def test_exact_primary_registration_with_two_booking_sites(self):
+        self.cms_pair()
+        validate(bundle(self.a, self.b))
+        for changes in (dict(links=self.b['links'][:-2] + self.b['links'][-1:]),
+                        dict(links=self.b['links'][:1] + self.b['links'][2:]),
+                        dict(suite_npi=self.a['npi']), dict(suite_npi=2345678901),
+                        dict(suite_npi='2345'), dict(suite_npi=None), dict(npi=None),
+                        dict(sources={'review': DATE}), dict(grade='reviewed'),
+                        dict(website=None), dict(phone=self.a['phone'])):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                validate(bundle(self.a, dict(self.b, **changes)))
+        for key in ('suite_booking', 'suite_npi'):
+            saved = self.b.pop(key)
+            with self.assertRaises(ValueError):
+                validate(bundle(self.a, self.b))
+            self.b[key] = saved
+
+    def test_primary_registration_requires_fresh_exact_evidence_on_both_sources(self):
+        self.cms_pair()
+        base = {k: self.a[k] for k in ('address', 'zip', 'phone')}
+        npi = dict(base, site='primary', primary_taxonomy='261QD0000X', npi=self.a['npi'], updated='10/13/2025')
+        state = dict(base, address='555 N Sample Ave Ste 21', id='1234567', status='Open',
+                     active=1, fetched=DATE, mobile=True)
+        e = SimpleNamespace(as_of=dt.date.fromisoformat(DATE), dates={'nppes': DATE}, suppressed=set(),
+                            specialists=set(), check_scope=set(), all_facilities=[state])
+        proof = dict(nppes=[npi])
+        self.assertTrue(verify_suite_registration(e, proof, self.a))
+        for changes in (dict(site='secondary'), dict(npi=self.b['suite_npi']), dict(updated='02/10/2019'),
+                        dict(updated='unknown'), dict(phone=self.b['phone']), dict(address='555 N Sample Ave'),
+                        dict(address=state['address']), dict(primary_taxonomy='1223P0300X')):
+            with self.subTest(changes=changes):
+                self.assertFalse(verify_suite_registration(e, dict(nppes=[dict(npi, **changes)]), self.a))
+        for changes in (dict(id='9999999'), dict(phone=self.b['phone']), dict(status='Closed'),
+                        dict(active=0), dict(fetched='2025-02-01'), dict(address='557 N Sample Ave')):
+            with self.subTest(changes=changes):
+                e.all_facilities = [dict(state, **changes)]
+                self.assertFalse(verify_suite_registration(e, proof, self.a))
+        e.all_facilities = [state]
+        for prop in ('suppressed', 'specialists', 'check_scope'):
+            with self.subTest(prop=prop):
+                getattr(e, prop).add(npi['npi'])
+                self.assertFalse(verify_suite_registration(e, proof, self.a))
+                getattr(e, prop).clear()
+        e.dates['nppes'] = '2025-02-01'
+        self.assertFalse(verify_suite_registration(e, proof, self.a))
 
 
 class ClinicalTest(TestCase):
