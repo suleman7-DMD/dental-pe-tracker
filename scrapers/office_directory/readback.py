@@ -9,6 +9,7 @@ import json
 import requests
 
 from .release import validate
+from .sites import RIVER_FOREST_LICENSES
 from .sources import UA, dump, load, now
 from .store import encode
 
@@ -21,6 +22,15 @@ PROOF = ('rule', 'grade', 'sources', 'links', 'facility', 'npi')
 
 def check_note_links(bundle):
     """Catch known projection losses before activation. Keep original ad IDs in the evidence archive."""
+    # Municipal register URLs can be evidence in the journal, but the live
+    # application rejects this report query in the proof for an office.
+    for office in bundle['offices']:
+        profile = office.get('profile') or {}
+        links = [office.get('website'), *(office.get('links') or [])]
+        links.extend(v.get('link') for f in ('notes', 'planStatements') for v in profile.get(f, []))
+        links.extend((profile.get('resources') or {}).get('links', {}).values())
+        if RIVER_FOREST_LICENSES in links:
+            raise ValueError('Archive the River Forest report link separately for ' + office['id'])
     # The live API drops the *whole note* for an Indeed job-key citation.
     # Old review history and stored revisions still need to be readable.
     dropped = sorted({o['id'] for o in bundle['offices']

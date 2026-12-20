@@ -97,6 +97,15 @@ class PostalHistoryTest(TestCase):
 
 
 class NotesTest(TestCase):
+    def test_business_register_is_a_fixed_display_link(self):
+        link = 'https://riverforest.onlama.com/Dashboard.aspx?report=activeBusLic'
+        self.assertTrue(sites.public_url(link))
+        self.assertIsNone(sites.normalize(link))
+        for invalid in [link + '&id=5', link + '#details', link.replace('activeBusLic', 'applicants'),
+                        link.replace('riverforest.', 'other.'), link.replace('Dashboard.', 'Edit.')]:
+            with self.subTest(invalid=invalid):
+                self.assertFalse(sites.public_url(invalid))
+
     def test_job_link_allows_only_the_public_posting_key(self):
         base = 'https://www.indeed.com/viewjob'
         link = base + '?jk=0123456789abcdef'

@@ -148,6 +148,8 @@ def publish(bundle, rollback=None, expected=None):
             raise ValueError('Unknown edition')
         stored = decode(key, row[0])
         validate(stored)
+        from .readback import check_note_links
+        check_note_links(stored)
         if rollback is None and stored != bundle:
             raise ValueError('Failed transaction read-back')
         if previous_key != key:

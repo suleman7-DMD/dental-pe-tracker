@@ -47,6 +47,7 @@ CHECKS = ('sites.jsonl', 'sites-more.jsonl', 'sites-locations.jsonl', 'sites-ret
 
 PERMIT_PREFIX = 'https://data.cityofchicago.org/resource/ydr8-5enu.json?permit_='
 PERMIT_FIELDS = '&$select=permit_,issue_date,street_number,street_direction,street_name,work_description'
+RIVER_FOREST_LICENSES = 'https://riverforest.onlama.com/Dashboard.aspx?report=activeBusLic'
 
 
 def permit_url(number):
@@ -73,6 +74,8 @@ def public_url(url):
         # Only allow public identifiers in queries and page anchors for PDFs.
         if url.startswith(PERMIT_PREFIX):
             return url == permit_url(url[len(PERMIT_PREFIX):].split('&')[0])
+        if host == 'riverforest.onlama.com' and p.path == '/Dashboard.aspx':
+            return url == RIVER_FOREST_LICENSES
         if host == 'www.indeed.com' and p.path == '/viewjob':
             return bool(re.fullmatch('jk=[a-f0-9]{16}', p.query)) and not p.fragment
         if p.query and p.query != 'lang=en-US' and not (host == 'public.iema.state.il.us'

@@ -61,6 +61,16 @@ class ReadbackTest(unittest.TestCase):
             note['link'] = link
             check_note_links(self.bundle)
 
+    def test_municipal_query_stays_out_of_contacts_and_profiles(self):
+        link = 'https://riverforest.onlama.com/Dashboard.aspx?report=activeBusLic'
+        for change in [dict(links=[link]), dict(website=link), dict(profile=dict(notes=[dict(link=link)])),
+                       dict(profile=dict(resources=dict(links=dict(team=link)))),
+                       dict(profile=dict(planStatements=[dict(link=link)]))]:
+            test = deepcopy(self.bundle)
+            test['offices'][1].update(change)
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'River Forest report link'):
+                check_note_links(test)
+
     def test_topic_delta_separates_identity_changes_and_dropped_notes(self):
         row = self.bundle['offices'][0]
         other = deepcopy(row)
