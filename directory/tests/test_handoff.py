@@ -56,3 +56,40 @@ class HandoffTest(TestCase):
         self.assertEqual(locations[0]['id'], 'b')
         self.assertEqual(locations[0]['task'], 'confirm')
         self.assertEqual(locations[0]['question'], 'Ask about the suite.')
+
+    def test_registration_number_in_id_does_not_override_matched_evidence(self):
+        a, b, c = self.bundle['offices']
+        a.update(id='iema-1234567', facility='5555555')
+        b.update(id='iema-7654321', facility='7654321')
+        c.update(facility='1234567')
+        original = deepcopy(self.bundle)
+        row = dict(id='1234567', name='Other Family Dental', address=b['address'], zip=a['zip'],
+                   phone=b['phone'], status='Open', active=2, fetched='2025-01-02T09:00:00')
+        result = handoff.registration_history(self.bundle, [row, dict(row, id='7654321')])
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['matched_facility'], '5555555')
+        self.assertEqual(result[0]['matched_ids'], c['id'])
+        self.assertFalse(result[0]['related_name'])
+        self.assertEqual(result[0]['matches'], 'neither')
+        self.assertEqual(self.bundle, original)
+        self.assertEqual(handoff.registration_history(self.bundle, [])[0]['matches'], 'missing')
+        with self.assertRaisesRegex(ValueError, 'Duplicate state'):
+            handoff.registration_history(self.bundle, [row, row])
+
+    def test_compare_phone_location_and_suite_independently(self):
+        a = self.bundle['offices'][0]
+        a.update(id='iema-1234567', address='100 N Main St, Ste 1')
+        reg = dict(a, id='1234567', status='Open', active=1, fetched='2025-01-02')
+        for change, expected, unit in [
+                ({}, 'both', True),
+                (dict(address='100 Main St, Ste 1'), 'both', True),
+                (dict(address='100 Main St, Ste 1', phone='3125550124'), 'neither', False),
+                (dict(address='100 N Main St, Ste 2'), 'phone', False),
+                (dict(address='100 N Main St', phone=None), 'address', False),
+                (dict(zip='60043'), 'phone', False),
+                (dict(phone='3125550124'), 'address', True)]:
+            with self.subTest(change=change):
+                row, = handoff.registration_history(self.bundle, [dict(reg, **change)])
+                self.assertEqual(row['matches'], expected)
+                self.assertEqual(row['same_unit'], unit)
+                self.assertTrue(row['same_name'])
