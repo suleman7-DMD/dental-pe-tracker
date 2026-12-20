@@ -25,7 +25,7 @@ TAGS = {
     'team': {'solo', 'dentist_owned', 'independent', 'family_owned', 'private', 'group',
              'multi_dentist', 'owner_associate', 'single_site', 'multi_site', 'multispecialty', 'team'},
     'affiliation': {'affiliation', 'fqhc', 'fqhc_look_alike', 'community_clinic',
-                    'dso', 'local_brand', 'national_brand', 'multi_site'},
+                    'dso', 'local_brand', 'national_brand', 'multi_site', 'dentist_owned_group'},
     'history': {'opened', 'moved', 'renamed', 'transition', 'history'},
     'facility': {'permit'},
     'work': {'careers', 'training', 'recruitment', 'dentist_role', 'operatories', 'workload'},
@@ -51,9 +51,10 @@ DISPUTES = ({'hmo', 'no_hmo'}, {'no_medicaid', 'medicaid'}, {'no_medicaid', 'kid
 REQUIRES = {
     'owner_associate': {'multi_dentist'}, 'dentist_role': {'recruitment'},
     'local_brand': {'dso'}, 'dso': {'affiliation'},
+    'dentist_owned_group': {'affiliation', 'multi_site'},
     'fqhc_look_alike': {'fqhc'}, 'fqhc': {'community_clinic'},
 }
-OFFICE_ONLY = {'owner_associate', 'dentist_role', 'operatories', 'workload', 'fqhc'}
+OFFICE_ONLY = {'owner_associate', 'dentist_role', 'operatories', 'workload', 'fqhc', 'dentist_owned_group'}
 SITE_ID = re.compile(r'\bBPS-(?:H80|LAL)-[0-9]{6}\b')
 
 

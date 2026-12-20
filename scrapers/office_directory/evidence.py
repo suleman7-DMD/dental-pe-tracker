@@ -129,15 +129,34 @@ def unit_label(tail):
     return unit_text(re.sub(r'\s*&\s*', '-', match[1])).upper(), end
 
 
+# An appointment link may repeat a short practice name beside it. Do not
+# bridge a number, a card boundary, a long label or an unlabelled phrase.
+_BEFORE_STREET = re.compile(r"\s+(?:schedule an appointment\s+(?:[a-z'-]{1,24}\s+){0,3})?", re.I)
+_HOUSE_START = re.compile(r'(?:\d{1,5}[a-z]?|\d{1,2}[nswe]\d{3,4})\s+(?:[a-z]|[0-9]+(?:st|nd|rd|th))', re.I)
+
+
 @lru_cache(maxsize=256)
 def precedes_addresses(text):
     """Require a repeated phone-first layout. Never infer order from a single ambiguous pair."""
-    pairs = 0
+    starts = set()
     for m in PHONE.finditer(text):
-        if re.match(r'\s+(?:\d{1,5}[a-z]?|\d{1,2}[nswe]\d{3,4})\s+(?:[a-z]|[0-9]+(?:st|nd|rd|th))',
-                    text[m.end():m.end()+40], re.I):
-            pairs += 1
-            if pairs == 2:
+        gap = _BEFORE_STREET.match(text, m.end())
+        if gap and (street := _HOUSE_START.match(text, gap.end())):
+            # Require the same local postal evidence as the branch matcher.
+            # A copyright year and the practice name can mimic a street.
+            fragment = text[street.end():street.end() + 110].split(' | ', 1)[0]
+            if not ZIP.search(PHONE.split(fragment, maxsplit=1)[0]):
+                continue
+            # Addresses followed by phones also form pairs across cards. A
+            # ZIP immediately before the first pair indicates this layout.
+            # Ignore unrelated earlier ZIPs in titles and body text.
+            if not starts and re.search(r'\b6[0-2]\d{3}(?:-\d{4})?\s*(?:(?:phone|tel|call):?\s*)?$',
+                                        text[max(0, m.start() - 32):m.start()], re.I):
+                return False
+            # A single office may repeat its address beside two separate
+            # lines for new and existing patients.
+            starts.add(street[0].casefold())
+            if len(starts) == 2:
                 return True
     return False
 
@@ -171,11 +190,11 @@ def matching_phones(addr, page):
                 after = ZIP.split(after[code.end():], maxsplit=1)[0]
             candidates = set(contact_numbers(after))
             before = text[max(0, m.start() - 90):m.start()].split(' | ')[-1]
-            if len(page['zips']) > 1 and precedes_addresses(text):
+            if page['zips'] and precedes_addresses(text):
                 # In phone-first layouts the number following a ZIP belongs to the NEXT branch.
                 previous = list(PHONE.finditer(before))
                 candidates = set()
-                if previous and not before[previous[-1].end():].strip():
+                if previous and _BEFORE_STREET.fullmatch(before[previous[-1].end():]):
                     n = ''.join(previous[-1].groups())
                     if n in set(contact_numbers(before)):
                         candidates.add(n)

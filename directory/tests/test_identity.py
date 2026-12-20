@@ -91,3 +91,29 @@ class ContactTests(TestCase):
         for item, number, other in [(a, '3125550154', '3125550155'), (b, '3125550155', '3125550154')]:
             self.assertTrue(contact_matches(item, number, p))
             self.assertFalse(contact_matches(item, other, p))
+
+    def test_header_zip_does_not_reverse_a_phone_first_footer(self):
+        a = parse('60602', '30 N Michigan Ave')
+        b = parse('60611', '800 N Michigan Ave')
+        p = self.page('Serving 60602 | Services About Us Locations '
+                      'Loop 312-555-0154 30 N Michigan Ave Chicago IL 60602 '
+                      'Gold Coast 312-555-0155 800 N Michigan Ave Chicago IL 60611',
+                      ['3125550154', '3125550155'], ['60602', '60611'])
+        self.assertTrue(contact_matches(a, '3125550154', p))
+        self.assertFalse(contact_matches(a, '3125550155', p))
+        self.assertTrue(contact_matches(b, '3125550155', p))
+
+    def test_two_lines_at_one_repeated_office_are_not_a_branch_list(self):
+        a = parse('60602', '30 N Michigan Ave')
+        p = self.page(('New patients 312-555-0154 Existing patients 312-555-0155 '
+                       '30 N Michigan Ave Chicago IL 60602 | ') * 2,
+                      ['3125550154', '3125550155'])
+        for number in p['phones']:
+            self.assertTrue(contact_matches(a, number, p))
+
+    def test_copyright_year_does_not_invent_a_second_branch(self):
+        a = parse('60602', '30 N Michigan Ave')
+        p = self.page('Call now 312-555-0154 30 N Michigan Ave Chicago IL 60602 '
+                      'New patients 312-555-0154 Current patients 312-555-0155 '
+                      '2026 North Michigan Dental', ['3125550154', '3125550155'])
+        self.assertTrue(contact_matches(a, '3125550155', p))

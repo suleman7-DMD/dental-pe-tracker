@@ -97,6 +97,17 @@ class PostalHistoryTest(TestCase):
 
 
 class NotesTest(TestCase):
+    def test_job_link_allows_only_the_public_posting_key(self):
+        base = 'https://www.indeed.com/viewjob'
+        link = base + '?jk=0123456789abcdef'
+        self.assertTrue(sites.public_url(link))
+        self.assertFalse(sites.normalize(link))
+        for invalid in [base, link[:-1], link + '9', link + '#applicant', link + '&from=search',
+                        link.replace('jk=', 'token='), link.replace('viewjob', 'apply'),
+                        link.replace('indeed.com', 'indeed.com.example.org')]:
+            with self.subTest(invalid=invalid):
+                self.assertFalse(sites.public_url(invalid))
+
     def test_location_cautions_require_an_individually_reviewed_office(self):
         fact = notes.public(note(kind='contact', tags=['confirm_suite'], text='Ask about the suite.'))
         notes.check_public(fact, TODAY)

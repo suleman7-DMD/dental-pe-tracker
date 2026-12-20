@@ -17,7 +17,12 @@ from .resolve import city_name, signature
 from .sites import PHONE, ZIP, domain
 from .sources import emit
 
-_END = '|'.join(sorted(set(SUFFIXES) - {'route', 'rte', 'rt'}, key=lambda v: (-len(v), v)))
+# "St Charles" occurs as both a city and the name of a road. In either case
+# the St is part of the proper name, including immediately after "Main St".
+_END = '|'.join(r'st(?!\.?\s+charles\b)' if s == 'st' else re.escape(s)
+                for s in sorted(set(SUFFIXES) - {'route', 'rte', 'rt'}, key=lambda v: (-len(v), v)))
+_GRID = re.compile(r'(?<![a-z0-9#./:-])(\d{1,2})\s+(north|south|east|west)\s+(\d{3,4})\b', re.I)
+_SPLIT_DIGIT = re.compile(r'(?<![a-z0-9#./:-])[1-9]\s+$', re.I)
 _STREET = re.compile(
     r"(?<![a-z0-9#./:-])(?P<street>(?:\d{1,2}\s*[NSWE]\.?\s*\d{3,4}|[1-9]\d{0,4}[a-z]?)\s+"
     r"(?:(?:(?:[a-z][a-z-]{0,21}|\d{1,3}(?:st|nd|rd|th))\.?\s+){1,5}?(?:" + _END + r")"
@@ -33,7 +38,11 @@ _NOT_OFFICE = re.compile(r'\b(?:vet(?:erinary)?|animal|dental lab\w*|equipment|i
 def contacts(page, zips):
     if page['blocked'] or not page['dental']:
         return
-    body = visible_contact(page)
+    # Expand the private extractor only. Keep the evidence cache intact and
+    # make sure both street detection and the local phone scan see the same grid.
+    body, edits = _GRID.subn(lambda m: m[1] + m[2][0].upper() + m[3], visible_contact(page))
+    if edits:
+        page = {**page, 'contact': body, 'visible_only': True}
     for postcode in ZIP.finditer(body):
         code = postcode[0]
         if code not in zips:
@@ -51,8 +60,16 @@ def contacts(page, zips):
         if not match:
             continue
         found = match[-1]
+        # Formatting can separate the initial digit of a house number, e.g.
+        # "1 770 1st St". Neither a list index nor a digit is safe to infer.
+        # A complete occurrence elsewhere on the page is still eligible.
+        if re.match(r'\d{3,4}\s', found['street']) and _SPLIT_DIGIT.search(head[:found.start()]):
+            continue
         after = head[found.end():]
         city = _IL.sub('', after).strip(' ,.')
+        # Some booking cards render the same city and state twice.
+        if dup := re.fullmatch(r"([a-z][a-z .-]{1,32}),?\s+(?:IL|Illinois)\.?\s+\1", city, re.I):
+            city = dup[1]
         if (not _CITY.fullmatch(city) or
                 (not _IL.search(after) and city.casefold() != zips[code].casefold())):
             continue
@@ -80,7 +97,7 @@ def questions(res):
                 continue
             visited.add(page['url'])
             for a, city, number in contacts(page, res.zips):
-                if res.office_at(a) or any(previous.house == a.house for _, previous in res.by_phone.get(number, [])):
+                if any(previous.house == a.house for _, previous in res.by_phone.get(number, [])):
                     continue
                 if relevant_notice(page, a):
                     continue
@@ -99,6 +116,15 @@ def questions(res):
             continue
         x = e.proof(a, number)
         host = domain(page['url'])
+        neighbors = res.office_at(a)
+        if neighbors:
+            # A different office can be hidden behind a mapped tenant. Keep
+            # distinct units, and require tied evidence when a page supplies
+            # only an alternate line at the same suite or building.
+            different_unit = a.unit and all(a.unit != b.unit for _, b, _ in neighbors)
+            same_site = any(k in by_domain[host] for k, _, _ in neighbors)
+            if not different_unit and (same_site or not (x['facilities'] or x['gp_ids'] or x['specific'])):
+                continue
         signals = [label for label, value in (
             ('known_site', by_domain[host]), ('general_care', page['gp']),
             ('facility', x['facilities']), ('dental_plan', x['gp_ids']),
@@ -113,6 +139,8 @@ def questions(res):
                 ('dental_plan' in signals or 'general_npi' in signals)):
             continue
         flags = []
+        if neighbors:
+            flags.append('shared_building')
         if x['specialty_site'] or SPECIALTY.search(title) or SPECIALIST_SITE.search(host + ' ' + title):
             flags.append('check_services')
         if e.tied('removed', a, number):

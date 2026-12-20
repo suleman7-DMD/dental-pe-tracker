@@ -32,6 +32,7 @@ def projection(bundle, revision, response, nearby):
             or {r['location_id'] for r in response['visible']} != offices.keys()):
         raise ValueError('Website office IDs differ from the requested scope')
     counts = Counter(offices=len(offices), zips=len(zips))
+    profile_differences = []
     for row in response['visible']:
         key = row['location_id']
         office = offices[key]
@@ -43,7 +44,9 @@ def projection(bundle, revision, response, nearby):
         public = row.get('profile') or {}
         for field in ('notes', 'planStatements', 'resources', 'roster', 'dentists'):
             if raw.get(field) != public.get(field):
-                raise ValueError(f'Unexpected website {field} for {key}')
+                # Check the entire scope. One unsupported source format may
+                # affect several practices, even across unrelated groups.
+                profile_differences.append(f'{field} for {key}')
         shown, collected = public.get('listings', []), raw.get('listings', [])
         if (any(r not in collected for r in shown) or len({r['ref'] for r in shown}) != len(shown)
                 or (len(shown) < len(collected) and public.get('paymentConflict') is not True)):
@@ -54,6 +57,9 @@ def projection(bundle, revision, response, nearby):
         counts['withListings'] += bool(shown)
         counts['suppressedListings'] += len(collected) - len(shown)
         counts['withSuppression'] += len(shown) < len(collected)
+    if profile_differences:
+        sample = ', '.join(profile_differences[:15])
+        raise ValueError(f'Unexpected website profile fields ({len(profile_differences)}): {sample}')
     return dict(counts)
 
 

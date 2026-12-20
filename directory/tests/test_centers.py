@@ -72,6 +72,10 @@ class CentersTest(unittest.TestCase):
                      fact('team', 'multi_site single_site'), fact('work', 'dentist_role'),
                      fact('work', 'dentist_role recruitment', scope='practice'),
                      fact('work', 'workload', scope='practice'), fact('affiliation', 'local_brand'),
+                     fact('affiliation', 'affiliation dentist_owned_group'),
+                     fact('affiliation', 'multi_site dentist_owned_group'),
+                     fact('affiliation', 'affiliation multi_site dentist_owned_group', scope='practice'),
+                     fact('team', 'dentist_owned_group'),
                      fact('affiliation', 'affiliation local_brand national_brand dso'),
                      fact('affiliation', 'fqhc community_clinic'),
                      fact('affiliation', 'fqhc community_clinic', 'Review of BPS-LAL-003456.')]:
@@ -79,6 +83,8 @@ class CentersTest(unittest.TestCase):
                 notes.check_public(note, day)
         for note in [fact('work', 'dentist_role recruitment'), fact('team', 'owner_associate multi_dentist'),
                      fact('work', 'operatories'), fact('affiliation', 'affiliation dso local_brand'),
+                     fact('affiliation', 'affiliation multi_site dentist_owned_group'),
+                     fact('affiliation', 'affiliation dso multi_site local_brand dentist_owned_group'),
                      fact('affiliation', 'fqhc fqhc_look_alike community_clinic', 'Site BPS-LAL-003456.'),
                      claim()['profile']['notes'][0]]:
             notes.check_public(note, day)

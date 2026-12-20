@@ -39,6 +39,15 @@ class ReadbackTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 projection(self.bundle, 'abc', payload, False)
 
+    def test_profile_projection_reports_multiple_offices_without_exposing_text(self):
+        payload = deepcopy(self.response)
+        payload['visible'][0]['profile']['notes'] = []
+        payload['visible'].append(dict(payload['visible'][0], location_id='b', zip='60561'))
+        payload['zips'] = self.bundle['zips']
+        with self.assertRaisesRegex(ValueError, r'\(2\): notes for a, notes for b') as error:
+            projection(self.bundle, 'abc', payload, True)
+        self.assertNotIn('Office policy', str(error.exception))
+
     def test_topic_delta_separates_identity_changes_and_dropped_notes(self):
         row = self.bundle['offices'][0]
         other = deepcopy(row)
