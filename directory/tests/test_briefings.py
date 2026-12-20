@@ -50,5 +50,5 @@ class BriefingsTest(unittest.TestCase):
             self.assertEqual(report['reports'][0]['changes'][0]['title'], 'Test Dental')
             self.assertNotIn('Unrelated', str(report))
             self.assertNotIn('Private reply', str(report))
-        subprocess.run(['node', '--test', 'index.test.mjs'], cwd=briefings.ADAPTER,
+        subprocess.run(['node', '--test', 'index.test.mjs', 'scanner.test.mjs'], cwd=briefings.ADAPTER,
                        capture_output=True, timeout=25, check=True)

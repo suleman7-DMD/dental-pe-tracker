@@ -34,8 +34,8 @@ export function publicJobUrl(raw) {
   if (typeof raw !== 'string' || raw.length > 1200 || !/^https:\/\//i.test(raw) || /[\s<>"\\]/.test(raw)) return null;
   try {
     const url = new URL(raw);
-    if (url.username || url.password || url.port || !url.hostname.includes('.') || BAD_LINK.test(url.hostname)
-        || PRIVATE_HOST.test(url.hostname)) return null;
+    if (url.username || url.password || url.port || !url.hostname.includes('.') || url.hostname.endsWith('.') ||
+        BAD_LINK.test(url.hostname) || PRIVATE_HOST.test(url.hostname)) return null;
     for (const key of [...url.searchParams.keys()]) {
       if (/^(?:utm_.*|ref|from|campaign|fbclid|gclid|tracking.*)$/i.test(key)) url.searchParams.delete(key);
       else if (/token|session|signature|secret|password|auth|credential|email|invite|^key$/i.test(key)) return null;
@@ -101,7 +101,8 @@ function addressParts(value) {
   const text = value.trim();
   const number = text.match(/^(\d{1,6}(?:-\d+)?)([a-z])?\b\s+(.+)/i);
   if (!number) return null;
-  const suite = number[3].match(suiteRe);
+  const suites=[...number[3].matchAll(new RegExp(suiteRe.source,'gi'))];
+  const suite = suites[0];
   const main = number[3].slice(0,suite?.index).split(',')[0];
   const words = normalize(main).split(' ');
   const last = words.at(-1);
@@ -113,7 +114,8 @@ function addressParts(value) {
     direction = directions[first] ?? first;
   }
   if (!words.join('')) return null;
-  return {house:number[1],unit:compact(suite?.[1] || number[2]),street:words.join(''),direction,type};
+  const units=uniq([number[2],...suites.map(m=>m[1])].map(compact));
+  return {house:number[1],unit:units[0]||'',units,street:words.map(w=>roadTypes[w]||w).join(''),direction,type};
 }
 function streetAddresses(line) {
   // Accept a street plus optional suite, including a letter attached to a house number.
@@ -175,7 +177,7 @@ function summarizeRole(card) {
   const area = names.join(', ') || fields.get('city') || fields.get('location') || '';
   const places = uniq([fields.get('address'),fields.get('worksite'),...observations.flatMap(streetAddresses)]);
   const tel = fields.get('phone') || body.match(phonePattern)?.[1] || '';
-  const req = (card.content.map(v=>v.text).join(' ').match(/\b(?:requisition(?: number)?|req(?:uisition)?\.?|job id)\s*[:#]?\s*([a-z\d-]*\d[a-z\d-]{3,30})\b/i)?.[1]
+  const req = (card.content.map(v=>v.text).join(' ').match(/\b(?:requisition(?: number)?|req(?:uisition)?\.?|job id)\s*[:#]?\s*((?=[a-z\d-]*\d)[a-z\d-]{4,36})\b/i)?.[1]
     || fields.get('job id') || '').toUpperCase();
   const access = /age-based warning|likely filled|over \d+ days old/i.test(body) ? 'stale_warning'
     : /(?:advertisement|ad|posting|application (?:route|link)) (?:has )?expired|expired (?:ad|copy)/i.test(body) ? 'listing_expired'
@@ -348,11 +350,23 @@ function asOffices(rows) {
     return {office,names:namesOf(name),site:addressParts(office.address),city:compact(office.city),tel:digits(office.phone),associations};
   });
 }
-function matchAddress(a,b) {
+function matchAddress(a,b,office) {
   if (!a||!b) return 'none';
   if (a.house!==b.house || a.street!==b.street ||
       (a.type && b.type && a.type!==b.type) ||
       (a.direction && b.direction && a.direction!==b.direction)) return 'different_street';
+  if (a.units.length>1 || b.units.length>1) {
+    // A mall unit and suite can denote the same office. Require a single office-specific
+    // direction note that explicitly lists every identifier, plus the directory unit itself.
+    const common=b.unit && a.units.includes(b.unit);
+    const all=uniq([...a.units,...b.units]);
+    if (common && office?.notes.some(n=>{
+      if (n.scope!=='office' || n.kind!=='care') return false;
+      const stated=[...n.text.matchAll(new RegExp(suiteRe.source,'gi'))].map(m=>compact(m[1]));
+      return all.every(u=>stated.includes(u));
+    })) return 'suite';
+    return 'different_suite';
+  }
   if (a.unit && b.unit) return a.unit===b.unit ? 'suite' : 'different_suite';
   if (a.unit && !b.unit) return 'unit_missing';
   return 'street';
@@ -366,27 +380,35 @@ function scoreRole(role, lookup) {
   const places=area.split(/\s*[/;,]\s*/).map(s=>compact(s.replace(/\b(?:IL|Illinois)\s*$/i,''))).filter(Boolean);
   const titles=namesOf(title);
   const brand=normalize(title);
-  const outOfScope=isOtherState(area);
-  const multi=addresses.length>1 || (/[/;]/.test(area) && !addresses.length)
+  const outOfScope=isOtherState(area) || Boolean(role.state && role.state!=='IL');
+  const multi=role.assignment==='multiple' || addresses.length>1 || (/[/;]/.test(area) && !addresses.length)
     || /\b(?:multiple (?:assignments|sites|locations)|rotating sites|both offices as possible|two clinic settings)\b/i.test(role.evidence.join(' '));
   const current = role.evidence.map(s=>role.edits?.find(m=>m.before && s.startsWith(m.before))?.after || s).join('\n');
-  const confidential=/\b(?:confidential|unassigned|undisclosed|unidentified)\b/i.test(title+' '+area) ||
+  const confidential=role.assignment==='uncertain' || /\b(?:confidential|unassigned|undisclosed|unidentified)\b/i.test(title+' '+area) ||
     /(?:exact (?:office|location|address)|assignment|worksite)[^.!?\n]{0,87}(?:confidential|unconfirmed|unknown|unresolved|unclear|unverified)/i.test(current);
+  const employer=normalize(role.employer);
+  const parentName=employer.replace(/(?: (?:associates|llc|ltd|pllc|inc|pc))+$/,'');
+  const officeLabel=brand.match(/^(.{4,36}) (?:office|location)$/)?.[1];
   const candidates=[];
   for (const {office,names,site,city,tel,associations} of lookup) {
-    const sameName=titles.some(t=>names.includes(t));
+    const branchAlias=officeLabel && parentName.length>=6 && !NO_IDENTITY.test(parentName) &&
+      names.includes(compact(parentName)) && normalize(office.name).split(' ').includes(officeLabel) &&
+      addresses.some(a=>['suite','street'].includes(matchAddress(a,site,office)));
+    const sameName=branchAlias || titles.some(t=>names.includes(t));
     const samePhone=role.phone && tel===role.phone;
     const phoneConflict=Boolean(tel && role.phone && !samePhone);
-    const matches=addresses.map(a=>matchAddress(a,site));
+    const matches=addresses.map(a=>matchAddress(a,site,office));
     const addr=['suite','street','unit_missing','different_suite','different_street'].find(a=>matches.includes(a)) || 'none';
     const sameHouse=addr==='suite'||addr==='street'||addr==='unit_missing';
-    const affiliationMention=Boolean(!sameName && titles.length && brand.length>=6 &&
-      associations.some(text=>(' '+text+' ').includes(' '+brand+' ')));
+    const employerMatch=Boolean(employer.length>=6 && !NO_IDENTITY.test(employer) && sameHouse &&
+      associations.some(text=>(' '+text+' ').includes(' '+employer+' ')));
+    const affiliationMention=Boolean(!sameName && (employerMatch || (titles.length && brand.length>=6 &&
+      associations.some(text=>(' '+text+' ').includes(' '+brand+' ')))));
     if (!sameName && !samePhone && !sameHouse && !affiliationMention) continue;
     const branch=places.some(p=>city===p || (p.length>=4 && normalize(office.name).endsWith(' '+normalize(area))));
     const affiliated=sameHouse && affiliationMention;
     const why=[],flags=[];
-    if (sameName) why.push('name');
+    if (sameName) why.push(branchAlias?'employer and branch':'name');
     if (samePhone) why.push('phone');
     if (affiliationMention) why.push('affiliation mentioned');
     if (affiliationMention && !sameHouse) flags.push('group link only');
@@ -396,6 +418,8 @@ function scoreRole(role, lookup) {
     if (addr==='different_suite') flags.push('different suite');
     if (addr==='different_street') flags.push('different address');
     if (phoneConflict) flags.push('other phone');
+    if (role.zip && office.zip && role.zip!==office.zip) flags.push('different ZIP');
+    if (role.addresses.length && addresses.length!==role.addresses.length) flags.push('unparsed street');
     if (!branch && places.length) flags.push('area unconfirmed');
     if (!sameName && !affiliated) flags.push('name unconfirmed');
     if (confidential) flags.push('assignment unresolved');
@@ -422,6 +446,11 @@ export function matchRole(role, visible) {
   return scoreRole(role,asOffices(visible));
 }
 
+export function matchBatch(roles, visible) {
+  const lookup=asOffices(visible);
+  return roles.map(role=>scoreRole(role,lookup));
+}
+
 const observationKeys=['title','area','addresses','phone','requisition','links','access','graduation','graduates','start','confirmedStart',
   'posted','schedule','pay','guarantee','workload','mentor','ownership','evidence','edits','questions'];
 const comparable=['schedule','pay','guarantee','workload','start','access','graduates','graduation','mentor','ownership'];
@@ -430,6 +459,7 @@ function anchor(role) {
   return role.requisition ? 'req:'+compact(role.requisition) : role.links.find(link=>PRIMARY_KEY.test(link)) || '';
 }
 function keyFor(role) {
+  if (role.trackerId) return 'scanner:'+role.trackerId;
   const ref=anchor(role);
   const key=compact(role.title)+':'+compact(role.area);
   // No derived pin for a confidential recruiter or a multi-office ad.
@@ -437,17 +467,23 @@ function keyFor(role) {
   return key+':'+(role.addresses.map(compact).join('-')||'unassigned');
 }
 function sameLead(current, prior) {
+  if (current.trackerId && prior.trackerId) return current.trackerId===prior.trackerId;
   const a=anchor(current), b=anchor(prior);
-  if (a && b) return a===b && (a.startsWith('https:') || compact(current.title)===compact(prior.title));
+  if (a && b) {
+    if (a!==b) return false;
+    if (current.match.officeId && prior.match.officeId) return current.match.officeId===prior.match.officeId;
+    return a.startsWith('https:') || compact(current.title)===compact(prior.title);
+  }
   const names=compact(current.title)===compact(prior.title) && compact(current.area)===compact(prior.area);
   if (names && current.match.officeId && prior.match.officeId && current.match.officeId!==prior.match.officeId) return false;
-  if (current.match.officeId && current.match.officeId===prior.match.officeId) return true;
+  if (current.match.officeId && current.match.officeId===prior.match.officeId &&
+      (!current.trackerId && !prior.trackerId || compact(current.title)===compact(prior.title))) return true;
   if (!names) return false;
   if (current.addresses.length && prior.addresses.length) {
     return current.addresses.length===prior.addresses.length && current.addresses.every(address=>
       prior.addresses.some(old=>['street','suite'].includes(matchAddress(addressParts(address),addressParts(old)))));
   }
-  return !current.match.outsideIllinois && current.match.status!=='multiple_sites' &&
+  return !current.match.outsideIllinois && !['multiple_sites','unresolved'].includes(current.match.status) &&
     !['unresolved','multiple_sites'].includes(prior.match.status);
 }
 function differences(now,then) {
@@ -516,7 +552,8 @@ function combineReports(incoming,old) {
     seen.add(digest);
     combined.push(item);
   }
-  return combined.sort((a,b)=>(a.date || '9999').localeCompare(b.date || '9999'));
+  return combined.sort((a,b)=>(a.date || '9999').localeCompare(b.date || '9999') ||
+    (a.scanner?.revision??-1)-(b.scanner?.revision??-1));
 }
 
 /** Replay dated observations in order. A day that omits a role never removes it.
@@ -531,27 +568,36 @@ export function compareBriefings(parsed,visible,prior={}) {
   const offices=new Map(lookup.map(x=>[x.office.id,x.office]));
   if (offices.size!==lookup.length) throw new Error('Office identifiers must be unique.');
   const records=[];
-  const keys=new Set(),seen=new Set();
+  const keys=new Set(),seen=new Set(),byTrackerId=new Map(),matchCache=new Map();
   const warnings=[...(parsed.warnings||[])];
   for (const report of reports) {
     const {date}=report;
-    for (const role of [...report.changes,...report.featured]) {
-      const signature=JSON.stringify([date,role.change,...observationKeys.map(k=>role[k])]);
+    for (const role of [...report.changes,...report.featured,...(report.parked||[])]) {
+      const signature=JSON.stringify([date,report.scanner?.revision,role.trackerId,role.change,...observationKeys.map(k=>role[k])]);
       if (seen.has(signature)) continue;
       seen.add(signature);
-      const match=scoreRole(role,lookup);
+      const matchKey=JSON.stringify([role.title,role.area,role.addresses,role.phone,role.assignment,role.zip,role.state,
+        role.employer,role.evidence,role.edits]);
+      if (!matchCache.has(matchKey)) matchCache.set(matchKey,scoreRole(role,lookup));
+      const match=matchCache.get(matchKey);
       const office=offices.get(match.officeId);
       const current={...role,date,match};
-      const candidates=records.filter(r=>sameLead(current,r.latest) &&
+      const exact=byTrackerId.get(role.trackerId);
+      const candidates=exact?[exact]:records.filter(r=>sameLead(current,r.latest) &&
         (r.latest.date!==date || (anchor(current) && anchor(current)===anchor(r.latest))
+          || (Boolean(current.trackerId)!==Boolean(r.latest.trackerId) && current.match.officeId &&
+              current.match.officeId===r.latest.match.officeId)
           || (r.latest.change==='featured')!==(current.change==='featured')));
       const previous=candidates.length===1 && date && candidates[0].latest.date ? candidates[0] : null;
       const edits=differences(current,previous?.latest);
       const overlap=directoryOverlap(current,office);
       const checks=nextChecks(current,office);
-      const activity=role.change==='featured' ? 'shortlist' :
+      const activity=role.parked ? 'parked' : role.change==='featured' ? 'shortlist' :
         role.change==='closed_reported' ? 'reported_closed' :
         ['listing_expired','stale_warning'].includes(role.access) ? 'check_listing' :
+        role.change==='unresolved' ? 'needs_check' :
+        role.change==='changed' ? 'review_change' :
+        role.change==='unchanged' ? 'unchanged' :
         ['same_source','same_requisition'].includes(overlap) ? 'known_ad' :
         role.change==='reopened' ? 'reported_reopening' :
         role.change==='posted' ? (previous?'repeat':'new_post') :
@@ -559,6 +605,12 @@ export function compareBriefings(parsed,visible,prior={}) {
       Object.assign(current,{differences:edits,overlap,checks,activity});
       if (previous) {
         previous.history.push(current);
+        if (role.trackerId) {
+          byTrackerId.set(role.trackerId,previous);
+          if (!previous.id.startsWith('scanner:')) {
+            previous.oldId=previous.id;previous.id=keyFor(role);keys.add(previous.id);
+          }
+        }
         // A listing change has precedence over a featured recap from the same day.
         if (previous.latest.date!==date || role.change!=='featured') previous.latest=current;
         continue;
@@ -567,14 +619,19 @@ export function compareBriefings(parsed,visible,prior={}) {
       let id=key,n=1;
       while (keys.has(id)) id=key+'~'+(++n);
       keys.add(id);
-      records.push({id,latest:current,history:[current]});
+      const rec={id,latest:current,history:[current]};
+      if (role.trackerId) byTrackerId.set(role.trackerId,rec);
+      records.push(rec);
     }
   }
   const day=reports.at(-1)?.date ?? null;
+  const latestReport=reports.at(-1);
+  const roster=latestReport?.scanner?new Set(latestReport.changes.map(r=>r.trackerId)):null;
   const actions={};
   for (const record of records) {
     const {latest,id}=record;
-    record.action=safeAction(state.actions?.[id]);
+    const priorId=record.oldId && !Object.hasOwn(state.actions||{},id)?record.oldId:id;
+    record.action=safeAction(state.actions?.[priorId]);
     const wanted=record.action.choice;
     const chosen=wanted && latest.match.candidates.find(c=>officeChoice(c)===wanted);
     if (chosen) {
@@ -586,14 +643,17 @@ export function compareBriefings(parsed,visible,prior={}) {
     record.office=offices.get(latest.match.officeId) || null;
     latest.overlap=directoryOverlap(latest,record.office);
     latest.checks=nextChecks(latest,record.office);
-    if (state.actions && Object.hasOwn(state.actions,id)) actions[id]=record.action;
-    record.current=latest.date===day;
-    record.previousDates=uniq(record.history.map(item=>item.date)).filter(date=>date!==latest.date);
+    if (state.actions && Object.hasOwn(state.actions,priorId)) actions[id]=record.action;
+    record.parked=Boolean(latest.parked);
+    record.current=latest.date===day && !record.parked && (!roster||roster.has(latest.trackerId));
+    record.previousDates=uniq([...record.history.map(item=>item.date),...(latest.trail||[]).map(t=>t.date)])
+      .filter(date=>date!==latest.date).sort();
   }
   const current=records.filter(r=>r.current);
   if (reports.some(r=>r.date==null)) warnings.push('Undated observations require review before combining with dated history.');
   return {version:BRIEF_VERSION,day,records,warnings:uniq(warnings),
-    summary:{current:current.length,older:records.length-current.length,matched:current.filter(r=>r.office).length,
+    summary:{current:current.length,older:records.filter(r=>!r.current&&!r.parked).length,parked:records.filter(r=>r.parked).length,
+      matched:current.filter(r=>r.office).length,
       probable:current.filter(r=>r.latest.match.status==='probable').length,repeat:current.filter(r=>r.previousDates.length).length},
     state:{version:BRIEF_VERSION,reports,actions}};
 }

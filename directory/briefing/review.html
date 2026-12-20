@@ -28,6 +28,17 @@ small,.muted{font-size:13px;color:var(--muted)}
 .row,.bar,.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .bar{justify-content:space-between}
 .actions{gap:7px}
+[hidden]{display:none!important}
+#filters{display:flex;flex-wrap:wrap;gap:7px;margin:-4px 0 15px}
+#filters button{font-size:13px;min-height:36px;padding:7px 12px;border-radius:22px}
+#filters button[aria-pressed=true]{background:var(--soft);color:var(--accent);border-color:var(--accent)}
+#reference{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:15px}
+#reference:empty{display:none}
+#reference .box{margin-top:0}
+#reference .box[open]{grid-column:1/-1}
+.scroll{max-height:50vh;overflow:auto}
+.scroll .block{margin-top:9px;padding-top:10px}
+.scroll .block p{margin-bottom:5px}
 .eyebrow{font-weight:700;font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:.115em;margin-bottom:6px}
 #meta{margin-top:3px}
 #feedback{margin:11px 0;font-size:14px;font-weight:540;color:#26524c;min-height:18px}
@@ -80,6 +91,9 @@ label input[type=checkbox]{display:inline;width:auto;vertical-align:middle;margi
 .refs{margin:9px 0 0;display:flex;gap:13px;flex-wrap:wrap}
 @media(max-width:760px){
 main{padding:17px 12px 36px}#workspace{display:block}aside{position:static;margin-bottom:12px}
+.bar .actions{display:grid;grid-template-columns:1fr 1fr;width:100%}
+#reference{gap:4px}#reference .box:not([open]){padding:9px 7px;font-size:13px;line-height:1.3}
+#filters:not([hidden]){flex-wrap:nowrap;overflow:auto}#filters button{flex-shrink:0}
 #list{max-height:235px}#back{display:inline-block;margin-bottom:13px}
 .stat{min-width:30%;padding:4px 8px;border:0}#summary{padding:10px 8px}
 .stat strong{font-size:22px}.bar .actions{gap:5px}.actions button{font-size:13px;padding:8px 9px}
@@ -91,7 +105,9 @@ main{padding:17px 12px 36px}#workspace{display:block}aside{position:static;margi
 <header class="bar">
 <div><div class="eyebrow">Chicagoland Dental · Private tracker</div><h1>Job review</h1><div id="meta" class="muted"></div></div>
 <div class="actions">
-<button id="paste" class="primary">Paste briefing</button>
+<button id="scan" class="primary">Import scanner file</button>
+<input type="file" accept="application/json,.json" id="scanFile" hidden>
+<button id="paste">Paste briefing</button>
 <button id="save">Save history</button>
 <button id="load">Open history</button>
 <input type="file" accept="application/json,.json" id="historyFile" hidden>
@@ -99,12 +115,20 @@ main{padding:17px 12px 36px}#workspace{display:block}aside{position:static;margi
 </header>
 <div id="feedback" role="status" aria-live="polite"></div>
 <section id="summary" aria-label="Latest report"></section>
+<div id="filters" aria-label="Quick filters" hidden></div>
+<div id="reference"></div>
 <div id="workspace">
 <aside class="box" aria-label="Jobs">
 <div id="tools">
 <input type="search" id="search" aria-label="Find a job" placeholder="Find a practice, city or term">
 <select id="filter" aria-label="Job list">
 <option value="today">Latest briefing</option><option value="changes">Latest changes</option>
+<option value="class">Class of 2027 named</option><option value="grads">New grads welcomed</option>
+<option value="detail">Detailed listing read</option><option value="stale">Expired listing evidence</option>
+<option value="unverified">Missing or secondary evidence</option><option value="matched">Linked to an office</option>
+<option value="core">Within 30 miles in IL</option><option value="outer">30–40 miles in IL</option>
+<option value="indiana">Indiana</option><option value="multi">Multiple sites</option>
+<option value="parked">Parked by scanner</option>
 <option value="shortlist">Featured jobs</option><option value="review">Check location</option>
 <option value="tracking">My follow-ups</option><option value="older">Earlier cards</option><option value="all">All individual cards</option>
 </select>
@@ -117,7 +141,7 @@ main{padding:17px 12px 36px}#workspace{display:block}aside{position:static;margi
 </main>
 <dialog id="input">
 <div class="bar"><h2>Add a briefing</h2><button id="cancel">Cancel</button></div>
-<p>Paste the dated daily report, including the changes and featured jobs. Keep the headings. Plain text and Markdown both work.</p>
+<p>Paste the dated daily chat report with the changes and featured jobs. For the full roster choose Import scanner file and select the downloaded search state JSON.</p>
 <textarea id="source" aria-label="Daily job briefing" spellcheck="false" autocomplete="off" placeholder="Paste a daily job briefing here"></textarea>
 <div class="row"><label>Fallback date <input type="date" id="dated"></label></div>
 <p><label><input type="checkbox" id="follow">Include private follow-up headings and action rows</label></p>
