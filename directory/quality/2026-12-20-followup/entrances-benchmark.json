@@ -1,0 +1,138 @@
+{
+  "edition": "404d4d95de512005ef8f9179d004871074bbc74af617665678bf011cdc3bbf36",
+  "asOf": "2026-12-20",
+  "planYear": 2026,
+  "market": 269,
+  "source": "https://api.solsticebenefits.com/v1/Providers/Cms/GetProviders.json",
+  "retrieved": "2026-12-19",
+  "sha256": "d9f6f4c5b37bc661d548efbe4e8c453aa79b54565f2123355514682a4fbc1174",
+  "reference": {
+    "rows": 10452,
+    "generalRows": 5606,
+    "invalid": 75,
+    "excessFanout": 1258,
+    "contacts": 1182,
+    "zips": 223,
+    "multipleSuites": 1
+  },
+  "sizes": {
+    "legacyVisible": 3470,
+    "legacyWebPositive": 1907,
+    "edition": 3165
+  },
+  "primary": {
+    "legacyVisible": {
+      "addressAndPhone": {
+        "matches": 721,
+        "total": 1182,
+        "fraction": 0.61
+      },
+      "atBuilding": {
+        "matches": 971,
+        "total": 1182,
+        "fraction": 0.8215
+      }
+    },
+    "legacyWebPositive": {
+      "addressAndPhone": {
+        "matches": 601,
+        "total": 1182,
+        "fraction": 0.5085
+      },
+      "atBuilding": {
+        "matches": 706,
+        "total": 1182,
+        "fraction": 0.5973
+      }
+    },
+    "edition": {
+      "addressAndPhone": {
+        "matches": 916,
+        "total": 1182,
+        "fraction": 0.775
+      },
+      "atBuilding": {
+        "matches": 1083,
+        "total": 1182,
+        "fraction": 0.9162
+      }
+    }
+  },
+  "multipleGPs": {
+    "legacyVisible": {
+      "addressAndPhone": {
+        "matches": 379,
+        "total": 600,
+        "fraction": 0.6317
+      },
+      "atBuilding": {
+        "matches": 511,
+        "total": 600,
+        "fraction": 0.8517
+      }
+    },
+    "legacyWebPositive": {
+      "addressAndPhone": {
+        "matches": 321,
+        "total": 600,
+        "fraction": 0.535
+      },
+      "atBuilding": {
+        "matches": 391,
+        "total": 600,
+        "fraction": 0.6517
+      }
+    },
+    "edition": {
+      "addressAndPhone": {
+        "matches": 447,
+        "total": 600,
+        "fraction": 0.745
+      },
+      "atBuilding": {
+        "matches": 551,
+        "total": 600,
+        "fraction": 0.9183
+      }
+    }
+  },
+  "unrestrictedFanout": {
+    "legacyVisible": {
+      "addressAndPhone": {
+        "matches": 725,
+        "total": 1201,
+        "fraction": 0.6037
+      },
+      "atBuilding": {
+        "matches": 980,
+        "total": 1201,
+        "fraction": 0.816
+      }
+    },
+    "legacyWebPositive": {
+      "addressAndPhone": {
+        "matches": 604,
+        "total": 1201,
+        "fraction": 0.5029
+      },
+      "atBuilding": {
+        "matches": 711,
+        "total": 1201,
+        "fraction": 0.592
+      }
+    },
+    "edition": {
+      "addressAndPhone": {
+        "matches": 922,
+        "total": 1201,
+        "fraction": 0.7677
+      },
+      "atBuilding": {
+        "matches": 1094,
+        "total": 1201,
+        "fraction": 0.9109
+      }
+    }
+  },
+  "note": "Overlap with a held-out plan directory. Plan contacts can be stale, incomplete or shared across providers. Building matches can include different tenants. These are not estimates of market recall, accuracy or current network participation."
+}
