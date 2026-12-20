@@ -1,8 +1,13 @@
 """County points are location evidence only. Synthetic rows exercise the risky cases."""
+import datetime as dt
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase
 
 from scrapers.office_directory.county import index_targets, resolve_points
+from scrapers.office_directory.geo import reviewed_points
 from scrapers.office_directory.identity import site
 from scrapers.office_directory.resolve import Resolver
 
@@ -22,6 +27,23 @@ def resolve(target, cards=(), **geo):
 
 
 class CountyPointsTest(TestCase):
+    def test_kendall_review_restricted_to_address_layer_suite_and_office(self):
+        record = dict(address='4781 IL Rte 71, Ste 3', zip='60543', office='sample',
+                      lat=41.675, lon=-88.356, source='county_point',
+                      date='2026-12-20', note='Synthetic address match.')
+        base = 'https://maps.co.kendall.il.us/server/rest/services/Hosted/'
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'points.json'
+
+            def read(layer):
+                path.write_text(json.dumps([dict(record, url=base + layer + '/FeatureServer/0')]))
+                return reviewed_points(path, dt.date(2026, 12, 20))
+
+            addr = site(record)
+            self.assertEqual(set(read('Address_Points')), {(addr.building, addr.unit, 'sample')})
+            with self.assertRaises(ValueError):
+                read('Other')
+
     def test_crestwood_corrected_zip_keeps_only_reviewed_direction_variant(self):
         census = {'60418|13442|cicero ave': dict(source='census_range', lat=41.648, lon=-87.738)}
         self.assertEqual(resolve(office('13442 S Cicero Ave', '60418'), census=census),

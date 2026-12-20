@@ -19,6 +19,18 @@ PIN = {'latitude': 'lat', 'longitude': 'lon', 'coord_source': 'source'}
 PROOF = ('rule', 'grade', 'sources', 'links', 'facility', 'npi')
 
 
+def check_note_links(bundle):
+    """Catch known projection losses before activation. Keep original ad IDs in the evidence archive."""
+    # The live API drops the *whole note* for an Indeed job-key citation.
+    # Old review history and stored revisions still need to be readable.
+    dropped = sorted({o['id'] for o in bundle['offices']
+                      for note in (o.get('profile') or {}).get('notes', [])
+                      if note.get('link', '').startswith('https://www.indeed.com/viewjob?jk=')})
+    if dropped:
+        raise ValueError('Website would omit Indeed job-key notes for ' + ', '.join(dropped)
+                         + '. Cite the employer or a supported job board page and archive the ad URL.')
+
+
 def projection(bundle, revision, response, nearby):
     """Assert the exact contacts, evidence and scope while allowing screened carrier leads."""
     if (response['edition']['revision'] != revision or response['edition']['asOf'] != bundle['asOf']

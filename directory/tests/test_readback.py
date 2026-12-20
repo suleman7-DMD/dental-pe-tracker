@@ -1,7 +1,7 @@
 from copy import deepcopy
 import unittest
 
-from scrapers.office_directory.readback import projection
+from scrapers.office_directory.readback import check_note_links, projection
 from scrapers.office_directory.workflow import profile_changes
 
 
@@ -47,6 +47,19 @@ class ReadbackTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r'\(2\): notes for a, notes for b') as error:
             projection(self.bundle, 'abc', payload, True)
         self.assertNotIn('Office policy', str(error.exception))
+
+    def test_preflight_catches_job_key_note_before_publication(self):
+        office = self.bundle['offices'][1]
+        key = '0123456789abcdef'
+        note = dict(kind='work', link='https://www.indeed.com/viewjob?jk=' + key)
+        office['profile'] = dict(notes=[note])
+        with self.assertRaisesRegex(ValueError, 'Indeed job-key notes for b') as error:
+            check_note_links(self.bundle)
+        self.assertNotIn(key, str(error.exception))
+        for link in ('https://www.indeed.com/cmp/Example/jobs',
+                     'https://careers.smilebrands.com/jobs/39740'):
+            note['link'] = link
+            check_note_links(self.bundle)
 
     def test_topic_delta_separates_identity_changes_and_dropped_notes(self):
         row = self.bundle['offices'][0]

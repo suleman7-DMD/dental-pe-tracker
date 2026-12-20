@@ -46,6 +46,7 @@ POINT_AUTHORITIES = {
     'national_address': {'docs.overturemaps.org': '/guides/addresses/'},
     'county_point': {'services1.arcgis.com': '/oRKmdBXD6EbdmVgJ/ArcGIS/rest/services/KaneCo_IL_AddressPoints/',
                      'services3.arcgis.com': '/HESxeTbDliKKvec2/arcgis/rest/services/LakeCounty_AddressPoints/',
+                     'maps.co.kendall.il.us': '/server/rest/services/Hosted/Address_Points/FeatureServer/',
                      'gis.dupageco.org': '/arcgis/rest/services/DuPage_County_IL/AddressPointsUnderDevelopment/MapServer/',
                      'gis.cookcountyil.gov': '/traditional/rest/services/addressZipCode/MapServer/'},
     'city_estimate': {'data.cityofchicago.org': '/Community-Economic-Development/Business-Licenses-Current-Active/'},

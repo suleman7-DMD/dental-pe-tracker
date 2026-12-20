@@ -213,6 +213,8 @@ def prepare(out, as_of, publish=False, offline=False, previous_state=None):
     if not offline:
         previous, current_id = previous_state or store.read_active()
     bundle = build(out, as_of)
+    from .readback import check_note_links
+    check_note_links(bundle)
     inventory(out, bundle, as_of)
     if not offline:
         compare(out, bundle, previous)
