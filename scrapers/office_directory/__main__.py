@@ -17,7 +17,7 @@ def cli():
     parser = argparse.ArgumentParser(prog='./directory/run', description=__doc__)
     parser.add_argument('action', choices=['refresh', 'build', 'enrich', 'map', 'import', 'check', 'status', 'rollback',
                                           'benchmark', 'sample', 'score', 'next', 'apply', 'handoff',
-                                          'centers', 'website', 'test'],
+                                          'centers', 'website', 'registry', 'test'],
                         help='refresh downloads and resolves. build uses this run’s cache. status reads the live edition.')
     parser.add_argument('--run', type=Path, help='Resume or inspect a run folder. For score, a run or frozen audit folder.')
     parser.add_argument('--axle', type=Path, help='Optional local directory of unmodified Data Axle CSV exports.')
@@ -36,7 +36,7 @@ def cli():
                        help='Use the profile workflow instead of changing office identities (next or apply).')
     parser.add_argument('--id', help='Look up one research item with next.')
     parser.add_argument('--size', type=int, default=audit.SAMPLE_N, help='Number of listings to randomly sample.')
-    parser.add_argument('--file', type=Path, help='Path to a batch of dated review decisions in JSON Lines format.')
+    parser.add_argument('--file', type=Path, help='JSON Lines decisions, or a matching expanded NPPES extract for registry.')
     parser.add_argument('--draft', type=Path, help='Write incomplete decisions for the selected items to a new private file.')
     parser.add_argument('--preview', action='store_true', help='Validate a review batch without saving or publishing.')
     args = parser.parse_args()
@@ -89,7 +89,7 @@ def main():
     base = ROOT / 'data/office_directory'
     run = args.run
     if not run and args.action in ('apply', 'next', 'enrich', 'build', 'sample', 'score',
-                                   'benchmark', 'map', 'handoff', 'centers', 'website'):
+                                   'benchmark', 'map', 'handoff', 'centers', 'website', 'registry'):
         prepared = sorted(p.parent for p in base.glob('????-??-??/edition.json'))
         if prepared:
             run = prepared[-1]
@@ -121,6 +121,10 @@ def main():
     if args.action == 'website':
         from .readback import check
         check(out)
+        return
+    if args.action == 'registry':
+        from .registry import write
+        write(out, args.file.expanduser() if args.file else None)
         return
     if args.action == 'sample':
         audit.freeze(out, args.size)

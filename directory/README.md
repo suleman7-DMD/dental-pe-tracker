@@ -25,7 +25,12 @@ RUN=data/office_directory/2026-12-20
 - `locations.csv` begins with explicit questions to confirm, then machine-detected location or identity issues, neighboring offices and estimated pins. Read the existing explanation first. A repeated flag can already have a good answer.
 - `dossiers.csv` includes each office, pending topics, stale facts, available references and missing notes in four categories. A blank means there is no current attached note for that topic. Check team links, listings and other evidence separately.
 - `patterns.csv` groups office IDs by an observed tag and scope, a plan document, or a repeated web host. Its plan references are raw matches before the app's policy filters. Use the individual source and date. Several practices may use one host without sharing an owner.
-- `next`, `build`, `enrich`, `map`, `apply`, `handoff`, `sample`, `score` and `benchmark` default to the most recent dated folder with an edition. An explicit `--run` makes replay unambiguous.
+- `next`, `build`, `enrich`, `map`, `apply`, `handoff`, `registry`, `centers`, `website`, `sample`, `score` and `benchmark` default to the most recent dated folder with an edition. An explicit `--run` makes replay unambiguous.
+
+`./directory/run registry --run "$RUN"` checks the local [CMS publication](https://download.cms.gov/nppes/NPI_Files.html) for two private research lists under `$RUN/registry/`. The contact and NPI files keep business phones, fax numbers and branch locations separate. Reviewers can replay a pre-fax run with `--file path/to/re-extract/nppes.jsonl` from the same release and ZIPs. The checker rejects any difference in the original rows. Neither command changes the published directory.
+
+- `fax.csv` highlights numbers labeled as a fax on at least one different-phone record at the same building. `also_phone` indicates a local provider lists it as a voice number too. Check patient booking pages and distinct suites before changing a record.
+- `recent.csv` lists local sites of active dental organizations enumerated in the 365 days ending on the edition date. Compare phone and building matches independently. An enumeration can signal a new registration, transition, old branch, mailing address or specialist. It cannot date an opening, identify the practice owner or prove a patient location.
 
 ## First setup and new source runs
 

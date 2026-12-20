@@ -304,17 +304,21 @@ def nppes(out, zips, url=None):
         with archive.open(cms_member(archive, 'pl')) as f:
             reader = csv.reader(io.TextIOWrapper(f, encoding='utf-8-sig', newline=''))
             head = next(reader)
-            if 'Secondary' not in head[1] or 'Postal Code' not in head[5]:
+            if (len(head) < 10 or 'Secondary' not in head[1] or 'Postal Code' not in head[5]
+                    or 'Telephone Number' not in head[7] or 'Fax Number' not in head[9]):
                 raise ValueError('CMS secondary address header changed')
             for r in reader:
                 if r[4] == 'IL' and r[5][:5] in zips:
-                    sites[r[0]].append(r[1:8])
+                    # Secondary sites store a phone extension before the fax column.
+                    sites[r[0]].append(r[1:8] + [r[9]])
         print(f'NPPES: {len(sites)} NPIs with at least one secondary IL site before specialty filter', flush=True)
         file = cms_member(archive, 'npidata')
         with archive.open(file) as f:
             rows = csv.reader(io.TextIOWrapper(f, encoding='utf-8-sig', newline=''))
             head = next(rows)
-            if not (head[28].startswith('Provider First Line Business Practice')
+            if not (len(head) > 103 and head[28].startswith('Provider First Line Business Practice')
+                    and 'Telephone Number' in head[34] and 'Fax Number' in head[35]
+                    and head[36] == 'Provider Enumeration Date'
                     and head[39] == 'NPI Deactivation Date' and head[47] == 'Healthcare Provider Taxonomy Code_1'
                     and head[48:50] == ['Provider License Number_1', 'Provider License Number State Code_1']
                     and head[50] == 'Healthcare Provider Primary Taxonomy Switch_1'
@@ -334,7 +338,7 @@ def nppes(out, zips, url=None):
                                     il_licenses=licenses,
                                     taxonomy=[r[i] for i in codes], primary_taxonomy=next(
                                         (r[i] for i in range(47, 104, 4) if r[i+3] == 'Y'), ''),
-                                    updated=r[37], reactivated=r[40]), r[28:35] if primary else None)
+                                    enumerated=r[36], updated=r[37], reactivated=r[40]), r[28:36] if primary else None)
         with archive.open(cms_member(archive, 'othername')) as f:
             rows = csv.reader(io.TextIOWrapper(f, encoding='utf-8-sig', newline=''))
             next(rows)
@@ -347,7 +351,7 @@ def nppes(out, zips, url=None):
             for a in ([primary] if primary else []) + sites[npi]:
                 if a[0]:
                     emit(f, dict(**person, site='primary' if a is primary else 'secondary',
-                                 address=a[0], suite=a[1], city=a[2], zip=a[4][:5], phone=a[6]))
+                                 address=a[0], suite=a[1], city=a[2], zip=a[4][:5], phone=a[6], fax=a[7]))
                     count += 1
     target.with_suffix('.partial').replace(target)
     dump(out / 'nppes.meta.json', dict(source=url, file=file, completed=now(), rows=count,
