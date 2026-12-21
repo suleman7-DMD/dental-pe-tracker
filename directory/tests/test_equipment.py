@@ -165,9 +165,13 @@ class Equipment(TestCase):
             (out/'iema.jsonl').write_text(json.dumps(REG))
             sources.dump(out/'edition.json', {'offices': [OFFICE]})
             before = sources.digest(out/'edition.json')
-            with patch.object(eq, 'LEDGER', out/'accepted.jsonl'), patch.object(eq, 'collect') as visit:
+            journal = out/'notes.jsonl'
+            journal.touch()
+            with patch.object(notes, 'JOURNAL', journal), patch.object(eq, 'LEDGER', out/'accepted.jsonl'), \
+                    patch.object(eq, 'collect') as visit:
                 eq.write(out, DAY, offline=True)
                 visit.assert_not_called()
                 self.assertFalse(eq.LEDGER.exists())
+                self.assertEqual(journal.read_bytes(), b'')
             self.assertEqual(before, sources.digest(out/'edition.json'))
             self.assertEqual(list(sources.lines(out/'equipment/proposed.jsonl')), [RECORD])

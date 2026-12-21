@@ -6,7 +6,15 @@
 
 You have broad creative control. Revisit the geography, thresholds, sources, matching rules, queue ordering, tools and even architecture when the evidence warrants it. They are starting hypotheses. Try alternatives on copies, compare who enters and leaves, and inspect hard cases for false inclusions and exclusions. Keep enough history to revisit a decision. Favor actual usable contacts over any target count.
 
-## Latest data handoff · 20 December 2026, 20:12 UTC
+## Latest data handoff · 21 December 2026, 14:59 UTC
+
+Supabase revision `ba2829a692bf670ea807283281542974064b610943cd4fc6784c9bc5341a5a25` added 294 notes and revised two across 89 watched offices. Of these, 59 received their first note. The [live readback](quality/2026-12-20-followup/office-review-readback.json) matched 6,278 notes at 2,218 of 3,160 watched offices. The 62 optional offices retain 110 notes. See [pass 25](quality/2026-12-20-followup/README.md#25-office-policies-teams-and-patient-contacts) for the evidence and checks.
+
+- Three new practice links and the Devon Avenue suite correction kept all office IDs, phone numbers, pins, legacy links and active job matches intact. Recheck the active revision and both website scopes before the next release.
+- Follow up on the Irving Park Road tenant, the Burbank and North Riverside practice names and the Olympia Fields patient line. Keep the four new contact cautions and prior holds until the relevant office clarifies them. A shared number alone cannot establish a sale or closure.
+- Check individual plans against the treating dentist and branch. The new Shorewood support evidence applies at practice level. Employment, local ownership and clinical schedules require separate evidence.
+
+## Previous data handoff · 20 December 2026, 20:12 UTC
 
 The active Supabase revision at publication was `116bf233845b68f1ad2623d7095679aa8741c1412884cb363524c97c88eb9de0`. The [website readback](quality/2026-12-20-followup/practice-evidence-readback.json) matched all 3,160 watched offices plus 62 optional offices. [Pass 24](quality/2026-12-20-followup/README.md#24-practice-evidence-and-visual-search) documents sources, release checks and limitations. In the watched area, 5,984 observations cover 2,159 offices. Of 208 newly covered offices, 154 have only an Illinois equipment record. The remaining 1,001 offices have no current observation. Other evidence can still be available.
 
